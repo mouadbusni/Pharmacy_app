@@ -20,6 +20,21 @@ android {
     versionName = "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    val envFile = rootProject.file(".env")
+    val envMapsKey = if (envFile.exists()) {
+      envFile.readLines()
+        .firstOrNull { it.trim().startsWith("MAPS_API_KEY=") }
+        ?.substringAfter("=")
+        ?.trim()
+        ?.takeIf { it.isNotBlank() }
+    } else {
+      null
+    }
+    manifestPlaceholders["MAPS_API_KEY"] =
+      System.getenv("MAPS_API_KEY")?.takeIf { it.isNotBlank() }
+        ?: envMapsKey
+        ?: "MAPS_API_KEY_DEFAULT_VALUE"
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -63,7 +78,19 @@ android {
     compose = true
     buildConfig = true
   }
-  testOptions { unitTests { isIncludeAndroidResources = true } }
+  testOptions {
+    unitTests {
+      isIncludeAndroidResources = true
+      all { testTask ->
+        val prebakedSdkDir = file("/home/appuser/.m2/repository/org/robolectric/android-all-instrumented/16-robolectric-13921718-i7")
+        val homeRobolectricDir = file("${System.getProperty("user.home")}/.m2/repository/org/robolectric")
+        if (prebakedSdkDir.exists() && !homeRobolectricDir.exists()) {
+          testTask.systemProperty("robolectric.offline", "true")
+          testTask.systemProperty("robolectric.dependency.dir", prebakedSdkDir.absolutePath)
+        }
+      }
+    }
+  }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
@@ -121,7 +148,9 @@ dependencies {
   // implementation(libs.logging.interceptor)
   // implementation(libs.moshi.kotlin)
   // implementation(libs.okhttp)
-  // implementation(libs.play.services.location)
+  implementation(libs.play.services.location)
+  implementation(libs.play.services.maps)
+  implementation(libs.maps.compose)
   // implementation(libs.retrofit)
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)

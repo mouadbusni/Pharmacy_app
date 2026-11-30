@@ -19,9 +19,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.StarHalf
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LocalPharmacy
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -33,8 +37,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.model.Pharmacy
 import com.example.data.model.Product
 import com.example.ui.components.SectionHeaderRow
 import com.example.ui.theme.BorderSubtle
@@ -258,3 +264,106 @@ private fun DynamicStarRow(rating: Double) {
         }
     }
 }
+
+@Composable
+internal fun ProductRestockingSwitchCard(
+    activePharmacyName: String,
+    alternatePharmacies: List<Pharmacy>,
+    onSwitchPharmacy: (String) -> Unit
+) {
+    val strings = LocalAppStrings.current
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = StatusClosedBg.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, StatusClosedRed.copy(alpha = 0.35f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp)
+            .testTag("restocking_switch_card")
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.LocalPharmacy,
+                    contentDescription = null,
+                    tint = StatusClosedRed,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = "${strings.restockingAtSelectedPharmacy} ($activePharmacyName)",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = StatusClosedRed,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            if (alternatePharmacies.isNotEmpty()) {
+                Text(
+                    text = strings.availableAtOtherPharmacies,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                alternatePharmacies.take(3).forEach { alt ->
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = PureWhite,
+                        border = BorderStroke(1.dp, BorderSubtle),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = alt.localizedName(strings.isEnglish),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = TextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${alt.localizedArea(strings.isEnglish)} • ${alt.localizedDistance(strings.isEnglish)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ForestGreen
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Button(
+                                onClick = { onSwitchPharmacy(alt.id) },
+                                shape = RoundedCornerShape(50),
+                                colors = ButtonDefaults.buttonColors(containerColor = ForestGreen),
+                                modifier = Modifier.testTag("switch_pharmacy_${alt.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.SwapHoriz,
+                                    contentDescription = null,
+                                    tint = PureWhite,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = strings.switchPharmacyCta,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = PureWhite,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

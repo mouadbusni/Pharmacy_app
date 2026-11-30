@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.LocalPharmacy
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -72,7 +73,7 @@ fun PharmacyScheduleFilterRow(
             }
             Surface(
                 onClick = { onSelect(filter) },
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(50),
                 color = if (isSelected) activeBg else PureWhite,
                 border = BorderStroke(
                     width = if (isSelected) 1.5.dp else 1.dp,
@@ -127,7 +128,7 @@ fun PrescriptionFilterRow(
             }
             Surface(
                 onClick = { onSelect(filter) },
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(50),
                 color = if (isSelected) activeBg else PureWhite,
                 border = BorderStroke(
                     width = if (isSelected) 1.5.dp else 1.dp,
@@ -158,7 +159,8 @@ fun HomeQuickShortcutsRow(
     onOpenPharmaciesList: () -> Unit,
     onOpen24hPharmacies: () -> Unit,
     onOpenChats: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenPharmaciesMap: () -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
     LazyRow(
@@ -166,6 +168,16 @@ fun HomeQuickShortcutsRow(
         contentPadding = PaddingValues(horizontal = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        item(key = "shortcut_map") {
+            QuickShortcutPill(
+                label = strings.map.quickNearbyMap,
+                icon = Icons.Filled.Map,
+                accentColor = ForestGreen,
+                containerColor = MintSoft,
+                onClick = onOpenPharmaciesMap,
+                modifier = Modifier.testTag("home_shortcut_map")
+            )
+        }
         item(key = "shortcut_pharmacies") {
             QuickShortcutPill(
                 label = strings.quickDirectory,
@@ -210,7 +222,7 @@ private fun QuickShortcutPill(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(50),
         color = containerColor,
         border = BorderStroke(1.dp, BorderSubtle),
         shadowElevation = 1.dp,

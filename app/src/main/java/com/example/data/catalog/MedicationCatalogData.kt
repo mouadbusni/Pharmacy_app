@@ -25,7 +25,7 @@ internal val medicationProducts = listOf(
         categoryId = "analgesics",
         categoryAr = "المسكنات",
         categoryEn = "Pain & Fever",
-        priceUsd = 20.0,
+        priceUsd = 13.70,
         rating = 4.9,
         reviewCount = 240,
         deliveryTimeAr = "التوصيل خلال 30 دقيقة",
@@ -38,7 +38,9 @@ internal val medicationProducts = listOf(
         safetyNoteAr = "متاح بدون وصفة طبية (OTC). تجاوز الجرعة اليومية الموصى بها من الباراسيتامول قد يسبب ضرراً للكبد؛ لا يُجمع مع أدوية باراسيتامول أخرى.",
         safetyNoteEn = "Available OTC. Exceeding the recommended daily paracetamol limit risks liver damage; avoid combining with other paracetamol formulas.",
         isBestSeller = true,
-        packagingStyle = PackagingStyle.DOLIPRANE_CRIMSON
+        packagingStyle = PackagingStyle.DOLIPRANE_CRIMSON,
+        packSizeAr = "8 أقراص",
+        packSizeEn = "8 Tablets"
     ),
     Product(
         id = "prod_augmentin",
@@ -51,7 +53,7 @@ internal val medicationProducts = listOf(
         categoryId = "antibiotics",
         categoryAr = "المضادات",
         categoryEn = "Antibiotics",
-        priceUsd = 140.0,
+        priceUsd = 135.00,
         rating = 4.7,
         reviewCount = 96,
         deliveryTimeAr = "التوصيل خلال 30 دقيقة",
@@ -64,7 +66,9 @@ internal val medicationProducts = listOf(
         safetyNoteAr = "يتطلب وصفة طبية في المغرب. يجب إكمال مدة العلاج كاملة وتجنب الاستخدام الذاتي للحد من مقاومة المضادات الحيوية.",
         safetyNoteEn = "Prescription required in Morocco. Complete the full prescribed course and avoid self-medication to prevent antibiotic resistance.",
         isBestSeller = true,
-        packagingStyle = PackagingStyle.AUGMENTIN_TEAL
+        packagingStyle = PackagingStyle.AUGMENTIN_TEAL,
+        packSizeAr = "14 قرصاً",
+        packSizeEn = "14 Tablets"
     ),
     Product(
         id = "prod_doligrippe",
@@ -77,7 +81,7 @@ internal val medicationProducts = listOf(
         categoryId = "analgesics",
         categoryAr = "المسكنات",
         categoryEn = "Pain & Fever",
-        priceUsd = 30.0,
+        priceUsd = 23.40,
         rating = 4.6,
         reviewCount = 115,
         deliveryTimeAr = "التوصيل خلال 30 دقيقة",
@@ -90,7 +94,9 @@ internal val medicationProducts = listOf(
         safetyNoteAr = "متاح بدون وصفة طبية (OTC). يحتوي على الباراسيتامول؛ استشر الصيدلي إذا كنت تعاني من ارتفاع ضغط الدم أو تتناول أدوية برد أخرى.",
         safetyNoteEn = "Available OTC. Contains paracetamol; consult your pharmacist before use if you have hypertension or take other cold remedies.",
         isBestSeller = true,
-        packagingStyle = PackagingStyle.DOLIGRIPPE_BLUE
+        packagingStyle = PackagingStyle.DOLIGRIPPE_BLUE,
+        packSizeAr = "10 أكياس",
+        packSizeEn = "10 Sachets"
     ),
     Product(
         id = "prod_vitac",
@@ -103,7 +109,7 @@ internal val medicationProducts = listOf(
         categoryId = "vitamins",
         categoryAr = "الفيتامينات والهضم",
         categoryEn = "Vitamins & GI",
-        priceUsd = 36.0,
+        priceUsd = 20.10,
         rating = 4.8,
         reviewCount = 164,
         deliveryTimeAr = "التوصيل خلال 30 دقيقة",
@@ -117,8 +123,10 @@ internal val medicationProducts = listOf(
         safetyNoteEn = "Available OTC. Stick to one tablet daily with plenty of water; check with a doctor if prone to kidney stones.",
         isBestSeller = true,
         packagingStyle = PackagingStyle.VITAC_CITRUS,
-        originalPriceUsd = 45.0,
-        discountPercent = 20
+        originalPriceUsd = 25.10,
+        discountPercent = 20,
+        packSizeAr = "20 قرصاً فوّاراً",
+        packSizeEn = "20 Effervescent Tabs"
     ),
     Product(
         id = "prod_ventoline",
@@ -131,7 +139,7 @@ internal val medicationProducts = listOf(
         categoryId = "respiratory",
         categoryAr = "التنفس",
         categoryEn = "Respiratory",
-        priceUsd = 55.0,
+        priceUsd = 42.20,
         rating = 4.9,
         reviewCount = 148,
         deliveryTimeAr = "التوصيل خلال 25 دقيقة",
@@ -144,7 +152,9 @@ internal val medicationProducts = listOf(
         safetyNoteAr = "يتطلب وصفة طبية في المغرب. يُستخدم كعلاج إسعافي وفق خطة الطبيب؛ إذا زادت حاجتك للبخاخ أسبوعياً يرجى مراجعة طبيب الصدرية.",
         safetyNoteEn = "Prescription required in Morocco. Follow your physician's asthma plan; seek medical review if rescue puff frequency increases.",
         isBestSeller = true,
-        packagingStyle = PackagingStyle.VENTOLINE_SKY
+        packagingStyle = PackagingStyle.VENTOLINE_SKY,
+        packSizeAr = "200 بخة",
+        packSizeEn = "200 Doses"
     ),
     Product(
         id = "prod_glucophage",
@@ -157,7 +167,7 @@ internal val medicationProducts = listOf(
         categoryId = "chronic",
         categoryAr = "الأمراض المزمنة",
         categoryEn = "Chronic Care",
-        priceUsd = 65.0,
+        priceUsd = 23.90,
         rating = 4.7,
         reviewCount = 89,
         deliveryTimeAr = "التوصيل خلال 30 دقيقة",
@@ -170,7 +180,9 @@ internal val medicationProducts = listOf(
         safetyNoteAr = "يتطلب وصفة طبية ومراقبة دورية. يجب متابعة فحوصات السكر ووظائف الكلى مع الطبيب وعدم تعديل الجرعة دون استشارة.",
         safetyNoteEn = "Prescription required. Chronic conditions must be monitored by a physician; never adjust dosage without medical guidance.",
         isBestSeller = false,
-        packagingStyle = PackagingStyle.GLUCOPHAGE_PURPLE
+        packagingStyle = PackagingStyle.GLUCOPHAGE_PURPLE,
+        packSizeAr = "30 قرصاً",
+        packSizeEn = "30 Tablets"
     ),
     Product(
         id = "prod_voltaren",
@@ -183,7 +195,7 @@ internal val medicationProducts = listOf(
         categoryId = "analgesics",
         categoryAr = "المسكنات",
         categoryEn = "Pain & Fever",
-        priceUsd = 70.0,
+        priceUsd = 35.90,
         rating = 4.6,
         reviewCount = 104,
         deliveryTimeAr = "التوصيل خلال 30 دقيقة",
@@ -196,7 +208,9 @@ internal val medicationProducts = listOf(
         safetyNoteAr = "جل موضعي متاح بدون وصفة (OTC) للاستعمال الخارجي على جلد سليم فقط. تجنب الجمع مع مضادات الالتهاب الفموية (NSAIDs) لما لها من مخاطر على المعدة وضغط الدم.",
         safetyNoteEn = "OTC topical gel for external use on intact skin only. Avoid combining with oral NSAIDs, which carry stomach ulcer and blood-pressure risks.",
         isBestSeller = false,
-        packagingStyle = PackagingStyle.VOLTAREN_AMBER
+        packagingStyle = PackagingStyle.VOLTAREN_AMBER,
+        packSizeAr = "أنبوب 40 غ",
+        packSizeEn = "40 g Tube"
     ),
     Product(
         id = "prod_levothyrox",
@@ -209,7 +223,7 @@ internal val medicationProducts = listOf(
         categoryId = "chronic",
         categoryAr = "الأمراض المزمنة",
         categoryEn = "Chronic Care",
-        priceUsd = 50.0,
+        priceUsd = 12.50,
         rating = 4.8,
         reviewCount = 74,
         deliveryTimeAr = "التوصيل خلال 30 دقيقة",
@@ -222,7 +236,9 @@ internal val medicationProducts = listOf(
         safetyNoteAr = "يتطلب وصفة طبية في المغرب. يُؤخذ يومياً في نفس التوقيت على معدة فارغة مع فحص دوري لمستوى TSH عند الطبيب.",
         safetyNoteEn = "Prescription required in Morocco. Take consistently on an empty stomach and monitor TSH levels regularly with your physician.",
         isBestSeller = false,
-        packagingStyle = PackagingStyle.LEVOTHYROX_ROSE
+        packagingStyle = PackagingStyle.LEVOTHYROX_ROSE,
+        packSizeAr = "30 قرصاً",
+        packSizeEn = "30 Tablets"
     ),
     Product(
         id = "prod_losec",
@@ -235,7 +251,7 @@ internal val medicationProducts = listOf(
         categoryId = "vitamins",
         categoryAr = "الفيتامينات والهضم",
         categoryEn = "Vitamins & GI",
-        priceUsd = 85.0,
+        priceUsd = 89.00,
         rating = 4.7,
         reviewCount = 122,
         deliveryTimeAr = "التوصيل خلال 30 دقيقة",
@@ -248,7 +264,9 @@ internal val medicationProducts = listOf(
         safetyNoteAr = "يتطلب وصفة طبية في المغرب لتركيز 20 ملغ والعلاج المطول. يُؤخذ قبل الفطور، وتجب استشارة الطبيب إذا استمرت الأعراض.",
         safetyNoteEn = "Prescription required in Morocco for 20 mg omeprazole therapy. Take once daily before breakfast and consult your physician for persistent reflux.",
         isBestSeller = false,
-        packagingStyle = PackagingStyle.LOSEC_INDIGO
+        packagingStyle = PackagingStyle.LOSEC_INDIGO,
+        packSizeAr = "28 كبسولة",
+        packSizeEn = "28 Capsules"
     ),
     Product(
         id = "prod_aureomycine",
@@ -261,7 +279,7 @@ internal val medicationProducts = listOf(
         categoryId = "antibiotics",
         categoryAr = "المضادات",
         categoryEn = "Antibiotics",
-        priceUsd = 35.0,
+        priceUsd = 16.80,
         rating = 4.6,
         reviewCount = 81,
         deliveryTimeAr = "التوصيل خلال 30 دقيقة",
@@ -274,7 +292,9 @@ internal val medicationProducts = listOf(
         safetyNoteAr = "يتطلب وصفة طبية. للاستعمال العيني فقط؛ ينتمي لمضادات التتراسيكلين التي قد تُقيّد أثناء الحمل أو الرضاعة، تجنب ملامسة طرف الأنبوب للعين.",
         safetyNoteEn = "Prescription required. Ophthalmic tetracycline ointment; pregnancy or nursing status may restrict tetracyclines—avoid touching the tube tip and consult your doctor.",
         isBestSeller = false,
-        packagingStyle = PackagingStyle.AUREOMYCINE_EMERALD
+        packagingStyle = PackagingStyle.AUREOMYCINE_EMERALD,
+        packSizeAr = "أنبوب 10 غ",
+        packSizeEn = "10 g Tube"
     ),
     Product(
         id = "prod_magneb6",
@@ -287,7 +307,7 @@ internal val medicationProducts = listOf(
         categoryId = "vitamins",
         categoryAr = "الفيتامينات والهضم",
         categoryEn = "Vitamins & GI",
-        priceUsd = 60.0,
+        priceUsd = 36.40,
         rating = 4.8,
         reviewCount = 112,
         deliveryTimeAr = "التوصيل خلال 30 دقيقة",
@@ -300,8 +320,10 @@ internal val medicationProducts = listOf(
         safetyNoteAr = "مكمل متاح بدون وصفة (OTC). يُحفظ بعيداً عن متناول الأطفال ولا يُتجاوز المقدار اليومي الموصى به.",
         safetyNoteEn = "Available OTC. Keep out of reach of children and do not exceed the recommended daily dose.",
         isBestSeller = true,
-        packagingStyle = PackagingStyle.VITAC_CITRUS,
-        originalPriceUsd = 75.0,
-        discountPercent = 20
+        packagingStyle = PackagingStyle.MAGNEB6_BLUE,
+        originalPriceUsd = 45.50,
+        discountPercent = 20,
+        packSizeAr = "30 قرصاً",
+        packSizeEn = "30 Tablets"
     )
 )

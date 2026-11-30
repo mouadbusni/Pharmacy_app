@@ -169,6 +169,14 @@
           "type": "string",
           "description": "Compact SKU:qty summary for order display and reorder"
         },
+        "pharmacyId": {
+          "type": "string",
+          "description": "Optional fulfilling pharmacy identifier"
+        },
+        "pharmacyName": {
+          "type": "string",
+          "description": "Optional fulfilling pharmacy display name"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -240,6 +248,57 @@
         }
       },
       "required": ["userId", "pharmacyId", "senderType", "text", "createdAt"]
+    },
+    "CatalogProduct": {
+      "title": "CatalogProduct",
+      "description": "Official Moroccan PPM medication price and pack metadata synced live",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string" },
+        "priceMad": { "type": "number" },
+        "originalPriceMad": { "type": "number" },
+        "discountPercent": { "type": "integer" },
+        "packSizeAr": { "type": "string" },
+        "packSizeEn": { "type": "string" },
+        "requiresPrescription": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "priceMad"]
+    },
+    "PharmacyInventoryItem": {
+      "title": "PharmacyInventoryItem",
+      "description": "Per-pharmacy live stock status and optional price override",
+      "type": "object",
+      "properties": {
+        "pharmacyId": { "type": "string" },
+        "productId": { "type": "string" },
+        "stockStatus": { "type": "string", "enum": ["IN_STOCK", "LOW_STOCK", "RESTOCKING"] },
+        "stockCount": { "type": "integer" },
+        "overridePriceMad": { "type": "number" },
+        "overrideOriginalPriceMad": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["pharmacyId", "productId", "stockStatus"]
+    },
+    "AppReleaseConfig": {
+      "title": "AppReleaseConfig",
+      "description": "Live catalog promo config and one-tap APK update manifest",
+      "type": "object",
+      "properties": {
+        "catalogVersion": { "type": "integer" },
+        "latestVersionCode": { "type": "integer" },
+        "latestVersionName": { "type": "string" },
+        "apkDownloadUrl": { "type": "string" },
+        "releaseNotesAr": { "type": "string" },
+        "releaseNotesEn": { "type": "string" },
+        "promoBadgeAr": { "type": "string" },
+        "promoBadgeEn": { "type": "string" },
+        "promoTitleAr": { "type": "string" },
+        "promoTitleEn": { "type": "string" },
+        "promoSubtitleAr": { "type": "string" },
+        "promoSubtitleEn": { "type": "string" },
+        "githubRepo": { "type": "string" }
+      }
     }
   },
   "firestore": {
@@ -266,6 +325,18 @@
     "/users/{userId}/chats/{pharmacyId}/messages/{messageId}": {
       "schema": { "$ref": "#/entities/ChatMessage" },
       "description": "User live chat messages with a specific pharmacy"
+    },
+    "/catalog_products/{productId}": {
+      "schema": { "$ref": "#/entities/CatalogProduct" },
+      "description": "Read-only official Moroccan PPM medication pricing overrides"
+    },
+    "/pharmacy_inventory/{pharmacyId}/items/{productId}": {
+      "schema": { "$ref": "#/entities/PharmacyInventoryItem" },
+      "description": "Read-only live stock and price per pharmacy"
+    },
+    "/app_config/{docId}": {
+      "schema": { "$ref": "#/entities/AppReleaseConfig" },
+      "description": "Read-only live release and promo manifest"
     }
   }
 }

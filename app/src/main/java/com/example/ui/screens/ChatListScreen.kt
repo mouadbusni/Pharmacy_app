@@ -178,7 +178,7 @@ fun ChatListScreen(
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(50),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = PureWhite,
                         unfocusedContainerColor = PureWhite,

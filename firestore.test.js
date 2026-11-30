@@ -427,3 +427,97 @@ test("ChatMessage: owner create/list per pharmacy, attachments, and cross-user d
       .get()
   );
 });
+
+test("Shared catalog, pharmacy inventory & app_config: signed-in read-only & client write denial", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const now = new Date(Date.now() - 2000);
+
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const adminDb = ctx.firestore();
+    await adminDb.collection("catalog_products").doc("prod_doliprane").set({
+      productId: "prod_doliprane",
+      priceMad: 13.7,
+      packSizeEn: "8 Tablets",
+    });
+    await adminDb
+      .collection("pharmacy_inventory")
+      .doc("pharm_du_lys")
+      .collection("items")
+      .doc("prod_doliprane")
+      .set({
+        pharmacyId: "pharm_du_lys",
+        productId: "prod_doliprane",
+        stockStatus: "IN_STOCK",
+        stockCount: 18,
+      });
+    await adminDb.collection("app_config").doc("release").set({
+      catalogVersion: 2,
+      latestVersionCode: 10,
+      latestVersionName: "1.2.0",
+    });
+  });
+
+  // Unauthenticated denied
+  await assertFails(unauthDb.collection("catalog_products").doc("prod_doliprane").get());
+  await assertFails(
+    unauthDb
+      .collection("pharmacy_inventory")
+      .doc("pharm_du_lys")
+      .collection("items")
+      .get()
+  );
+  await assertFails(unauthDb.collection("app_config").doc("release").get());
+
+  // Authenticated reads allowed
+  await assertSucceeds(aliceDb.collection("catalog_products").get());
+  await assertSucceeds(
+    aliceDb
+      .collection("pharmacy_inventory")
+      .doc("pharm_du_lys")
+      .collection("items")
+      .get()
+  );
+  await assertSucceeds(aliceDb.collection("app_config").doc("release").get());
+  await assertFails(aliceDb.collection("app_config").get());
+
+  // Authenticated client writes strictly denied
+  await assertFails(
+    aliceDb.collection("catalog_products").doc("prod_doliprane").update({ priceMad: 1.0 })
+  );
+  await assertFails(
+    aliceDb
+      .collection("pharmacy_inventory")
+      .doc("pharm_du_lys")
+      .collection("items")
+      .doc("prod_doliprane")
+      .set({ pharmacyId: "pharm_du_lys", productId: "prod_doliprane", stockStatus: "IN_STOCK" })
+  );
+  await assertFails(
+    aliceDb.collection("app_config").doc("release").set({ latestVersionCode: 999 })
+  );
+
+  // Order with pharmacyId and pharmacyName succeeds
+  await assertSucceeds(
+    aliceDb
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("orders")
+      .doc("order_with_pharm")
+      .set({
+        userId: ALICE_UID,
+        paymentMethod: "cash",
+        subtotalUsd: 33.8,
+        deliveryUsd: 20,
+        totalUsd: 53.8,
+        itemCount: 2,
+        status: "confirmed",
+        deliveryLocation: "المعاريف - الدار البيضاء",
+        pharmacyId: "pharm_du_lys",
+        pharmacyName: "Pharmacie du Lys",
+        createdAt: now,
+        updatedAt: now,
+      })
+  );
+});
+

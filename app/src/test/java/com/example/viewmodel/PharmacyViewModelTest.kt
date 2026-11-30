@@ -2,9 +2,15 @@ package com.example.viewmodel
 
 import com.example.BuildConfig
 import com.example.data.catalog.PharmacyCatalog
+import com.example.data.model.LiveAppConfig
+import com.example.data.model.LiveCatalogProductOverride
 import com.example.data.model.NotificationTarget
+import com.example.data.model.PharmacyInventoryItem
+import com.example.data.model.PharmacyStockStatus
 import com.example.data.notifications.NotificationPreferencesReader
 import com.example.data.repository.LocalAdminPharmacyRepository
+import com.example.data.update.ApkDownloadController
+import com.example.data.update.ApkInstallResult
 import com.example.data.update.AppUpdateInfo
 import com.example.data.update.AppUpdateState
 import com.example.data.update.ReleaseCheckOutcome
@@ -16,7 +22,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -235,4 +243,146 @@ class PharmacyViewModelTest {
         viewModel.sendMessage(pharmacyId, "هل الدواء متوفر؟", "content://photo/1", "rx.jpg")
         assertTrue(viewModel.notificationsState.value.any { it.target == NotificationTarget.CHATS && it.unread })
     }
+
+    @Test
+    fun liveCatalogAndPharmacyInventory_guardRestockingAndReconcileOrderPrices() = runTest(testDispatcher) {
+        val repo = LocalAdminPharmacyRepository()
+        val viewModel = PharmacyViewModel(
+            repository = repo,
+            currentUserId = "admin_session"
+        )
+        backgroundScope.launch { viewModel.selectedPharmacy.collect {} }
+        backgroundScope.launch { viewModel.resolvedOffersByProduct.collect {} }
+        backgroundScope.launch { viewModel.cartState.collect {} }
+        backgroundScope.launch { viewModel.ordersState.collect {} }
+        runCurrent()
+
+        viewModel.selectActivePharmacy("pharm_khouloud")
+        runCurrent()
+        assertEquals("pharm_khouloud", viewModel.selectedPharmacy.value.id)
+
+        val vitac = PharmacyCatalog.products.first { it.id == "prod_vitac" }
+        repo.setLocalInventoryOverride(
+            PharmacyInventoryItem(
+                pharmacyId = "pharm_khouloud",
+                productId = vitac.id,
+                stockStatus = "RESTOCKING",
+                stockCount = 0
+            )
+        )
+        assertEquals(PharmacyStockStatus.RESTOCKING, viewModel.offerFor(vitac.id).stockStatus)
+
+        val initialCartSize = (viewModel.cartState.value as UiState.Success).data.size
+        viewModel.addToCart(vitac, 1)
+        advanceUntilIdle()
+        assertEquals(initialCartSize, (viewModel.cartState.value as UiState.Success).data.size)
+        assertTrue(viewModel.actionMessage.value?.isNotBlank() == true)
+
+        val doliprane = PharmacyCatalog.products.first { it.id == "prod_doliprane" }
+        repo.setLocalCatalogOverride(
+            LiveCatalogProductOverride(
+                productId = doliprane.id,
+                priceMad = 15.00
+            )
+        )
+        runCurrent()
+        assertEquals(15.00, viewModel.offerFor(doliprane.id).effectivePriceMad, 0.01)
+
+        val cartItems = (viewModel.cartState.value as UiState.Success).data
+        val reconciled = viewModel.reconcileCartItems(cartItems)
+        assertEquals(15.00, reconciled.first { it.productId == doliprane.id }.priceUsd, 0.01)
+
+        var confirmed = false
+        viewModel.placeOrder(
+            paymentMethod = "cash",
+            cartItems = cartItems,
+            deliveryLocation = "الموقع الحالي",
+            cardLast4 = null,
+            onSuccess = { confirmed = true }
+        )
+        advanceUntilIdle()
+        assertTrue(confirmed)
+        val createdOrder = (viewModel.ordersState.value as UiState.Success).data.first()
+        assertEquals("pharm_khouloud", createdOrder.pharmacyId)
+    }
+
+    @Test
+    fun liveSyncAndInAppApkInstaller_transitionThroughDownloadPermissionAndInstall() = runTest(testDispatcher) {
+        val repo = LocalAdminPharmacyRepository()
+        var installOutcome: ApkInstallResult = ApkInstallResult.NeedsInstallPermission
+        var settingsOpened = false
+        val fakeApkController = object : ApkDownloadController {
+            override suspend fun downloadApk(
+                info: AppUpdateInfo,
+                onProgress: (Int) -> Unit
+            ): Result<String> {
+                onProgress(50)
+                onProgress(100)
+                return Result.success("/cache/update.apk")
+            }
+
+            override fun installLocalApk(localApkPath: String): ApkInstallResult = installOutcome
+
+            override fun openInstallPermissionSettings(): Boolean {
+                settingsOpened = true
+                return true
+            }
+        }
+
+        val viewModel = PharmacyViewModel(
+            repository = repo,
+            currentUserId = "admin_session",
+            apkDownloader = fakeApkController
+        )
+        backgroundScope.launch { viewModel.liveAppConfig.collect {} }
+        runCurrent()
+
+        repo.setLocalLiveAppConfig(
+            LiveAppConfig(
+                latestVersionCode = BuildConfig.VERSION_CODE + 10,
+                latestVersionName = "9.0.0",
+                apkDownloadUrl = "https://example.com/saydaliyati.apk",
+                catalogVersion = 4L
+            )
+        )
+
+        val available = viewModel.appUpdateState.value as AppUpdateState.UpdateAvailable
+        assertEquals(BuildConfig.VERSION_CODE + 10, available.info.versionCode)
+
+        viewModel.downloadAndInstallUpdate(available.info)
+        assertTrue(viewModel.appUpdateState.value is AppUpdateState.InstallPermissionRequired)
+
+        viewModel.openInstallPermissionSettings()
+        assertTrue(settingsOpened)
+
+        installOutcome = ApkInstallResult.LaunchedInstaller
+        viewModel.retryPendingInstall()
+        assertTrue(viewModel.appUpdateState.value is AppUpdateState.ReadyToInstall)
+
+        viewModel.syncLiveCatalogNow()
+        assertFalse(viewModel.isSyncingCatalog.value)
+        assertTrue((viewModel.lastSyncTimestampMillis.value ?: 0L) > 0L)
+        assertTrue(viewModel.actionMessage.value?.contains("v4") == true)
+    }
+
+    @Test
+    fun userCoordinates_updatesAndSelectsClosestPharmacyForFasterDelivery() = runTest(testDispatcher) {
+        val viewModel = PharmacyViewModel(
+            repository = LocalAdminPharmacyRepository(),
+            currentUserId = "admin_session"
+        )
+        backgroundScope.launch { viewModel.selectedPharmacy.collect {} }
+        runCurrent()
+
+        // Near Centre Ville (Pharmacie Univers Santé: 33.5898, -7.6145)
+        viewModel.updateUserCoordinates(33.5897, -7.6144)
+        assertEquals(33.5897 to -7.6144, viewModel.userCoordinates.value)
+
+        val chosen = viewModel.selectClosestPharmacyForFasterDelivery()
+        runCurrent()
+        assertEquals("pharm_univers_sante", chosen.id)
+        assertEquals("pharm_univers_sante", viewModel.selectedPharmacy.value.id)
+        assertTrue(viewModel.actionMessage.value?.contains("15") == true)
+    }
 }
+

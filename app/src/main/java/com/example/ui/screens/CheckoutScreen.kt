@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.catalog.PharmacyCatalog
 import com.example.data.model.CartItem
+import com.example.data.model.ResolvedProductOffer
 import com.example.ui.components.BackCircleButton
 import com.example.ui.components.HeaderBadgeIndicator
 import com.example.ui.theme.BorderSubtle
@@ -75,6 +76,7 @@ fun CheckoutScreen(
     ) -> Unit,
     onTrackOrder: () -> Unit,
     onOrderCompleteGoHome: () -> Unit,
+    resolvedOffersByProduct: Map<String, ResolvedProductOffer> = emptyMap(),
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -82,12 +84,12 @@ fun CheckoutScreen(
     var streetAddress by rememberSaveable { mutableStateOf("") }
     var phoneDigits by rememberSaveable { mutableStateOf("") }
     var rxPhotoUri by rememberSaveable { mutableStateOf<String?>(null) }
-    var holderName by remember { mutableStateOf("") }
-    var cardDigits by remember { mutableStateOf("") }
-    var expiryDigits by remember { mutableStateOf("") }
-    var cvvDigits by remember { mutableStateOf("") }
-    var validationAttempted by remember { mutableStateOf(false) }
-    var showSuccessDialog by remember { mutableStateOf(false) }
+    var holderName by rememberSaveable { mutableStateOf("") }
+    var cardDigits by rememberSaveable { mutableStateOf("") }
+    var expiryDigits by rememberSaveable { mutableStateOf("") }
+    var cvvDigits by rememberSaveable { mutableStateOf("") }
+    var validationAttempted by rememberSaveable { mutableStateOf(false) }
+    var showSuccessDialog by rememberSaveable { mutableStateOf(false) }
 
     val rxPhotoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -112,7 +114,10 @@ fun CheckoutScreen(
     }
 
     val isAddressValid = streetAddress.trim().length >= 4
-    val isPhoneValid = phoneDigits.count { it.isDigit() } >= 9
+    val normalizedPhone = phoneDigits.replace(" ", "").replace("-", "")
+    val isPhoneValid = remember(normalizedPhone) {
+        MOROCCAN_PHONE_REGEX.matches(normalizedPhone)
+    }
     val isRxValid = !hasPrescription || !rxPhotoUri.isNullOrBlank()
     val isHolderValid = holderName.trim().length >= 2
     val isCardValid = cardDigits.length == 16
@@ -120,8 +125,12 @@ fun CheckoutScreen(
     val isExpiryValid = expiryDigits.length == 4 && expiryMonth in 1..12
     val isCvvValid = cvvDigits.length in 3..4
 
-    val total = cartItems.sumOf { it.priceUsd * it.quantity } +
-        if (cartItems.isEmpty()) 0.0 else PharmacyCatalog.DELIVERY_FEE_MAD
+    val total = remember(cartItems, resolvedOffersByProduct) {
+        cartItems.sumOf { item ->
+            val unitPrice = resolvedOffersByProduct[item.productId]?.effectivePriceMad ?: item.priceUsd
+            unitPrice * item.quantity
+        } + if (cartItems.isEmpty()) 0.0 else PharmacyCatalog.DELIVERY_FEE_MAD
+    }
     val localizedDeliveryLocation = PharmacyCatalog.localizeLocation(deliveryLocation, strings.isEnglish)
 
     BoxWithConstraints(
@@ -173,7 +182,8 @@ fun CheckoutScreen(
             ) {
                 CheckoutOrderSummaryCard(
                     cartItems = cartItems,
-                    total = total
+                    total = total,
+                    resolvedOffersByProduct = resolvedOffersByProduct
                 )
 
                 CheckoutDeliveryFields(
@@ -209,21 +219,24 @@ fun CheckoutScreen(
                     badgeText = "MC",
                     badgeColor = Color(0xFFEB5757),
                     selected = selectedMethod == "mastercard",
-                    onClick = { selectedMethod = "mastercard" }
+                    onClick = { selectedMethod = "mastercard" },
+                    testTag = "payment_method_mastercard"
                 )
                 PaymentMethodOption(
                     title = strings.visa,
                     badgeText = "VISA",
                     badgeColor = Color(0xFF1A4B9C),
                     selected = selectedMethod == "visa",
-                    onClick = { selectedMethod = "visa" }
+                    onClick = { selectedMethod = "visa" },
+                    testTag = "payment_method_visa"
                 )
                 PaymentMethodOption(
                     title = strings.cashOnDelivery,
                     badgeText = strings.cashLabel,
                     badgeColor = ForestGreen,
                     selected = selectedMethod == "cash",
-                    onClick = { selectedMethod = "cash" }
+                    onClick = { selectedMethod = "cash" },
+                    testTag = "payment_method_cash"
                 )
 
                 if (selectedMethod != "cash") {
@@ -312,7 +325,7 @@ fun CheckoutScreen(
                         }
                     },
                     enabled = cartItems.isNotEmpty() && !isSubmitting,
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(containerColor = ForestGreen),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -358,3 +371,6 @@ fun CheckoutScreen(
         )
     }
 }
+
+private val MOROCCAN_PHONE_REGEX = Regex("^(?:0[567]\\d{8}|(?:\\+?212)[567]\\d{8})$")
+

@@ -134,7 +134,7 @@ fun ErrorStateCard(
             )
             Button(
                 onClick = onRetry,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(containerColor = ForestGreen)
             ) {
                 Icon(
@@ -170,7 +170,7 @@ fun PharmacyNavigationRail(
             Box(modifier = Modifier.padding(top = 14.dp, bottom = 8.dp)) {
                 Surface(
                     onClick = onOpenCart,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = CircleShape,
                     color = ForestGreen,
                     shadowElevation = 6.dp,
                     modifier = Modifier

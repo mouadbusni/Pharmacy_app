@@ -16,21 +16,30 @@ internal object FirestorePayloadBuilders {
         "updatedAt" to FieldValue.serverTimestamp()
     )
 
-    fun cartItemCreatePayload(uid: String, product: Product, quantity: Long): Map<String, Any> = mapOf(
+    fun cartItemCreatePayload(
+        uid: String,
+        product: Product,
+        quantity: Long,
+        unitPriceOverride: Double? = null
+    ): Map<String, Any> = mapOf(
         "userId" to uid,
         "productId" to product.id,
         "productName" to product.nameAr.take(120),
         "category" to product.categoryAr.take(60),
-        "priceUsd" to product.priceUsd,
+        "priceUsd" to (unitPriceOverride ?: product.priceUsd),
         "quantity" to quantity,
         "rating" to product.rating,
         "createdAt" to FieldValue.serverTimestamp(),
         "updatedAt" to FieldValue.serverTimestamp()
     )
 
-    fun cartItemIncrementPayload(product: Product, nextQty: Long): Map<String, Any> = mapOf(
+    fun cartItemIncrementPayload(
+        product: Product,
+        nextQty: Long,
+        unitPriceOverride: Double? = null
+    ): Map<String, Any> = mapOf(
         "quantity" to nextQty,
-        "priceUsd" to product.priceUsd,
+        "priceUsd" to (unitPriceOverride ?: product.priceUsd),
         "productName" to product.nameAr.take(120),
         "category" to product.categoryAr.take(60),
         "rating" to product.rating,
@@ -46,7 +55,9 @@ internal object FirestorePayloadBuilders {
         deliveryAddress: String? = null,
         contactPhone: String? = null,
         hasPrescription: Boolean = false,
-        prescriptionAttached: Boolean = false
+        prescriptionAttached: Boolean = false,
+        pharmacyId: String? = null,
+        pharmacyName: String? = null
     ): Map<String, Any> {
         val subtotal = cartItems.sumOf { it.priceUsd * it.quantity }
         val deliveryFee = PharmacyCatalog.DELIVERY_FEE_MAD
@@ -56,6 +67,8 @@ internal object FirestorePayloadBuilders {
         val cleanAddress = deliveryAddress?.trim()?.take(200)?.takeIf { it.isNotEmpty() }
         val cleanPhone = contactPhone?.trim()?.take(32)?.takeIf { it.isNotEmpty() }
         val itemsSummary = PharmacyCatalog.formatOrderItemsSummary(cartItems).takeIf { it.isNotEmpty() }
+        val cleanPharmacyId = pharmacyId?.trim()?.take(80)?.takeIf { it.isNotEmpty() }
+        val cleanPharmacyName = pharmacyName?.trim()?.take(120)?.takeIf { it.isNotEmpty() }
 
         @Suppress("UNCHECKED_CAST")
         return mapOf(
@@ -73,6 +86,8 @@ internal object FirestorePayloadBuilders {
             "hasPrescription" to hasPrescription,
             "prescriptionAttached" to prescriptionAttached,
             "itemsSummary" to itemsSummary,
+            "pharmacyId" to cleanPharmacyId,
+            "pharmacyName" to cleanPharmacyName,
             "createdAt" to FieldValue.serverTimestamp(),
             "updatedAt" to FieldValue.serverTimestamp()
         ).filterValues { it != null } as Map<String, Any>

@@ -122,7 +122,7 @@ fun SplashScreen(
             ) {
                 Button(
                     onClick = onStartClicked,
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = PureWhite,
                         contentColor = ForestGreen
@@ -152,7 +152,7 @@ fun SplashScreen(
 
                 OutlinedButton(
                     onClick = onAdminSkipSignIn,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(50),
                     border = BorderStroke(1.dp, PureWhite.copy(alpha = 0.45f)),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = PureWhite

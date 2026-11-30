@@ -224,7 +224,7 @@ fun LiveChatScreen(
             items(strings.quickReplies) { quick ->
                 Surface(
                     onClick = { onSendMessage(quick, null, null) },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(50),
                     color = MintSoft,
                     border = BorderStroke(1.dp, BorderSubtle)
                 ) {
@@ -296,7 +296,7 @@ fun LiveChatScreen(
                             )
                         },
                         singleLine = true,
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(50),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = NeutralBackground,
                             unfocusedContainerColor = NeutralBackground,

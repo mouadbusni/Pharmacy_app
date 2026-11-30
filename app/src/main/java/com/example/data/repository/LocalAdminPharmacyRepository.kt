@@ -4,6 +4,9 @@ import com.example.data.catalog.PharmacyCatalog
 import com.example.data.model.CartItem
 import com.example.data.model.ChatMessage
 import com.example.data.model.FavoriteItem
+import com.example.data.model.LiveAppConfig
+import com.example.data.model.LiveCatalogProductOverride
+import com.example.data.model.PharmacyInventoryItem
 import com.example.data.model.PharmacyOrder
 import com.example.data.model.Product
 import com.example.data.model.RecentSearch
@@ -70,6 +73,9 @@ class LocalAdminPharmacyRepository : PharmacyDataSource {
         }
     )
     private val _chats = MutableStateFlow<Map<String, List<ChatMessage>>>(emptyMap())
+    private val _liveCatalogOverrides = MutableStateFlow<Map<String, LiveCatalogProductOverride>>(emptyMap())
+    private val _pharmacyInventory = MutableStateFlow<Map<String, PharmacyInventoryItem>>(emptyMap())
+    private val _liveAppConfig = MutableStateFlow<LiveAppConfig?>(LiveAppConfig(catalogVersion = 1L))
 
     override fun observeProfile(userId: String): Flow<UserProfile?> = _profile
 
@@ -83,6 +89,62 @@ class LocalAdminPharmacyRepository : PharmacyDataSource {
 
     override fun observeChatMessages(userId: String, pharmacyId: String): Flow<List<ChatMessage>> =
         _chats.map { it[pharmacyId].orEmpty() }
+
+    override fun observeLiveCatalogOverrides(): Flow<Map<String, LiveCatalogProductOverride>> =
+        _liveCatalogOverrides
+
+    override fun observePharmacyInventory(pharmacyId: String): Flow<Map<String, PharmacyInventoryItem>> =
+        _pharmacyInventory.map { all ->
+            all.filterKeys { it.startsWith("${pharmacyId}:") }
+        }
+
+    override fun observeLiveAppConfig(): Flow<LiveAppConfig?> = _liveAppConfig
+
+    override suspend fun syncLiveCatalogNow(pharmacyId: String): Result<Int> {
+        val nextVersion = (_liveAppConfig.value?.catalogVersion ?: 1L) + 1L
+        _liveAppConfig.update { current ->
+            (current ?: LiveAppConfig()).copy(catalogVersion = nextVersion)
+        }
+        val pharmacy = PharmacyCatalog.pharmacies.firstOrNull { it.id == pharmacyId }
+            ?: PharmacyCatalog.pharmacies.first()
+        _pharmacyInventory.update { current ->
+            val updated = current.toMutableMap()
+            PharmacyCatalog.products.forEach { product ->
+                val key = "${pharmacy.id}:${product.id}"
+                if (!updated.containsKey(key)) {
+                    val status = PharmacyCatalog.stockStatusFor(pharmacy, product)
+                    val count = when (status) {
+                        com.example.data.model.PharmacyStockStatus.IN_STOCK -> 14
+                        com.example.data.model.PharmacyStockStatus.LOW_STOCK -> 3
+                        com.example.data.model.PharmacyStockStatus.RESTOCKING -> 0
+                    }
+                    updated[key] = PharmacyInventoryItem(
+                        id = product.id,
+                        pharmacyId = pharmacy.id,
+                        productId = product.id,
+                        stockStatus = status.name,
+                        stockCount = count
+                    )
+                }
+            }
+            updated
+        }
+        return Result.success(PharmacyCatalog.products.size)
+    }
+
+    fun setLocalInventoryOverride(item: PharmacyInventoryItem) {
+        val key = "${item.pharmacyId}:${item.productId}"
+        _pharmacyInventory.update { it + (key to item) }
+    }
+
+    fun setLocalCatalogOverride(override: LiveCatalogProductOverride) {
+        val key = override.productId.ifBlank { override.id }
+        _liveCatalogOverrides.update { it + (key to override) }
+    }
+
+    fun setLocalLiveAppConfig(config: LiveAppConfig) {
+        _liveAppConfig.value = config
+    }
 
     override suspend fun ensureUserInitialized(): Result<Unit> =
         Result.success(Unit)
@@ -125,13 +187,21 @@ class LocalAdminPharmacyRepository : PharmacyDataSource {
         return Result.success(Unit)
     }
 
-    override suspend fun addOrIncrementCartItem(product: Product, quantityToAdd: Int): Result<Unit> {
+    override suspend fun addOrIncrementCartItem(
+        product: Product,
+        quantityToAdd: Int,
+        unitPriceOverride: Double?
+    ): Result<Unit> {
+        val resolvedPrice = unitPriceOverride ?: product.priceUsd
         _cart.update { items ->
             val existing = items.firstOrNull { it.productId == product.id }
             if (existing != null) {
                 items.map {
                     if (it.productId == product.id) {
-                        it.copy(quantity = (it.quantity + quantityToAdd).coerceIn(1L, 99L))
+                        it.copy(
+                            quantity = (it.quantity + quantityToAdd).coerceIn(1L, 99L),
+                            priceUsd = resolvedPrice
+                        )
                     } else it
                 }
             } else {
@@ -141,7 +211,7 @@ class LocalAdminPharmacyRepository : PharmacyDataSource {
                     productId = product.id,
                     productName = product.nameAr,
                     category = product.categoryAr,
-                    priceUsd = product.priceUsd,
+                    priceUsd = resolvedPrice,
                     quantity = quantityToAdd.coerceIn(1, 99).toLong(),
                     rating = product.rating
                 )
@@ -205,7 +275,9 @@ class LocalAdminPharmacyRepository : PharmacyDataSource {
         deliveryAddress: String?,
         contactPhone: String?,
         hasPrescription: Boolean,
-        prescriptionAttached: Boolean
+        prescriptionAttached: Boolean,
+        pharmacyId: String?,
+        pharmacyName: String?
     ): Result<Unit> {
         if (cartItems.isEmpty()) return Result.failure(IllegalArgumentException("Cart is empty"))
         val subtotal = cartItems.sumOf { it.priceUsd * it.quantity }
@@ -226,6 +298,8 @@ class LocalAdminPharmacyRepository : PharmacyDataSource {
             hasPrescription = hasPrescription,
             prescriptionAttached = prescriptionAttached,
             itemsSummary = PharmacyCatalog.formatOrderItemsSummary(cartItems),
+            pharmacyId = pharmacyId,
+            pharmacyName = pharmacyName,
             createdAt = Timestamp.now(),
             updatedAt = Timestamp.now()
         )

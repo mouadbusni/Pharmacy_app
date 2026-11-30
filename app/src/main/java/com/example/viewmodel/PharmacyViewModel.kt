@@ -10,13 +10,22 @@ import com.example.data.model.AppNotification
 import com.example.data.model.CartItem
 import com.example.data.model.ChatMessage
 import com.example.data.model.FavoriteItem
+import com.example.data.model.LiveAppConfig
+import com.example.data.model.LiveCatalogProductOverride
 import com.example.data.model.NotificationTarget
+import com.example.data.model.Pharmacy
+import com.example.data.model.PharmacyInventoryItem
 import com.example.data.model.PharmacyOrder
+import com.example.data.model.PharmacyStockStatus
 import com.example.data.model.Product
 import com.example.data.model.RecentSearch
+import com.example.data.model.ResolvedProductOffer
 import com.example.data.model.UserProfile
 import com.example.data.notifications.NotificationPreferencesReader
 import com.example.data.repository.PharmacyDataSource
+import com.example.data.update.ApkDownloadController
+import com.example.data.update.ApkInstallResult
+import com.example.data.update.AppUpdateInfo
 import com.example.data.update.AppUpdateState
 import com.example.data.update.GitHubReleaseChecker
 import com.example.data.update.ReleaseCheckOutcome
@@ -53,7 +62,8 @@ class PharmacyViewModel(
     private val currentUserId: String,
     private val updatePreferencesStore: UpdatePreferencesReader? = null,
     private val notificationPreferencesStore: NotificationPreferencesReader? = null,
-    private val releaseLookup: ReleaseLookup = GitHubReleaseChecker
+    private val releaseLookup: ReleaseLookup = GitHubReleaseChecker,
+    private val apkDownloader: ApkDownloadController? = null
 ) : ViewModel() {
 
     private val _actionMessage = MutableStateFlow<String?>(null)
@@ -62,8 +72,32 @@ class PharmacyViewModel(
     private val _selectedHomeCategory = MutableStateFlow("all")
     val selectedHomeCategory: StateFlow<String> = _selectedHomeCategory.asStateFlow()
 
+    private val _selectedPharmacyId = MutableStateFlow(PharmacyCatalog.DEFAULT_PHARMACY_ID)
+    val selectedPharmacyId: StateFlow<String> = _selectedPharmacyId.asStateFlow()
+
+    val selectedPharmacy: StateFlow<Pharmacy> = _selectedPharmacyId
+        .map { id ->
+            PharmacyCatalog.pharmacies.firstOrNull { it.id == id }
+                ?: PharmacyCatalog.pharmacies.first()
+        }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            PharmacyCatalog.pharmacies.firstOrNull { it.id == PharmacyCatalog.DEFAULT_PHARMACY_ID }
+                ?: PharmacyCatalog.pharmacies.first()
+        )
+
+    private val _userCoordinates = MutableStateFlow<Pair<Double, Double>?>(null)
+    val userCoordinates: StateFlow<Pair<Double, Double>?> = _userCoordinates.asStateFlow()
+
     private val _isSubmittingOrder = MutableStateFlow(false)
     val isSubmittingOrder: StateFlow<Boolean> = _isSubmittingOrder.asStateFlow()
+
+    private val _isSyncingCatalog = MutableStateFlow(false)
+    val isSyncingCatalog: StateFlow<Boolean> = _isSyncingCatalog.asStateFlow()
+
+    private val _lastSyncTimestampMillis = MutableStateFlow<Long?>(null)
+    val lastSyncTimestampMillis: StateFlow<Long?> = _lastSyncTimestampMillis.asStateFlow()
 
     private val _appUpdateState = MutableStateFlow<AppUpdateState>(AppUpdateState.Idle)
     val appUpdateState: StateFlow<AppUpdateState> = _appUpdateState.asStateFlow()
@@ -96,9 +130,83 @@ class PharmacyViewModel(
 
     private val _refreshSignal = MutableStateFlow(0)
 
+    val liveCatalogOverrides: StateFlow<Map<String, LiveCatalogProductOverride>> =
+        _refreshSignal.flatMapLatest { repository.observeLiveCatalogOverrides() }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyMap())
+
+    val activePharmacyInventory: StateFlow<Map<String, PharmacyInventoryItem>> =
+        combine(_selectedPharmacyId, _refreshSignal) { pharmacyId, _ -> pharmacyId }
+            .flatMapLatest { pharmacyId -> repository.observePharmacyInventory(pharmacyId) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyMap())
+
+    val liveAppConfig: StateFlow<LiveAppConfig?> =
+        _refreshSignal.flatMapLatest { repository.observeLiveAppConfig() }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
+
+    val resolvedOffersByProduct: StateFlow<Map<String, ResolvedProductOffer>> =
+        combine(
+            selectedPharmacy,
+            liveCatalogOverrides,
+            activePharmacyInventory
+        ) { pharmacy, catalogOverrides, inventoryMap ->
+            PharmacyCatalog.products.associate { product ->
+                val offer = PharmacyCatalog.resolveProductOffer(
+                    product = product,
+                    pharmacy = pharmacy,
+                    catalogOverride = catalogOverrides[product.id],
+                    inventoryItem = inventoryMap["${pharmacy.id}:${product.id}"]
+                )
+                product.id to offer
+            }
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            PharmacyCatalog.products.associate { product ->
+                product.id to PharmacyCatalog.resolveProductOffer(
+                    product = product,
+                    pharmacy = PharmacyCatalog.pharmacies.firstOrNull {
+                        it.id == PharmacyCatalog.DEFAULT_PHARMACY_ID
+                    } ?: PharmacyCatalog.pharmacies.first()
+                )
+            }
+        )
+
     init {
         initializeUser()
+        observeCloudReleaseManifest()
         autoCheckForUpdates()
+    }
+
+    private fun observeCloudReleaseManifest() {
+        viewModelScope.launch {
+            liveAppConfig.collect { config ->
+                val remoteCode = config?.latestVersionCode ?: return@collect
+                val remoteUrl = config.apkDownloadUrl?.trim().orEmpty()
+                if (remoteCode > BuildConfig.VERSION_CODE && remoteUrl.isNotBlank()) {
+                    val tag = "v${config.latestVersionName ?: remoteCode}+$remoteCode"
+                    val dismissed = updatePreferencesStore?.dismissedTagFlow?.first() == tag
+                    val notes = if (isEnglish()) {
+                        config.releaseNotesEn.orEmpty()
+                    } else {
+                        config.releaseNotesAr.orEmpty()
+                    }
+                    val info = AppUpdateInfo(
+                        tagName = tag,
+                        versionName = config.latestVersionName ?: "$remoteCode.0",
+                        versionCode = remoteCode,
+                        releaseNotes = notes,
+                        apkDownloadUrl = remoteUrl,
+                        htmlReleaseUrl = remoteUrl
+                    )
+                    val currentState = _appUpdateState.value
+                    if (currentState !is AppUpdateState.Downloading &&
+                        currentState !is AppUpdateState.ReadyToInstall
+                    ) {
+                        _appUpdateState.value = AppUpdateState.UpdateAvailable(info, dismissed)
+                    }
+                }
+            }
+        }
     }
 
     private fun autoCheckForUpdates() {
@@ -169,6 +277,96 @@ class PharmacyViewModel(
         viewModelScope.launch { store.dismissReleaseTag(tagName) }
     }
 
+    fun syncLiveCatalogNow() {
+        if (_isSyncingCatalog.value) return
+        val en = isEnglish()
+        _isSyncingCatalog.value = true
+        viewModelScope.launch {
+            repository.syncLiveCatalogNow(_selectedPharmacyId.value)
+                .onSuccess { syncedCount ->
+                    _isSyncingCatalog.value = false
+                    _lastSyncTimestampMillis.value = System.currentTimeMillis()
+                    _refreshSignal.value += 1
+                    val cfg = liveAppConfig.value
+                    val versionLabel = "v${cfg?.catalogVersion ?: 1L}"
+                    _actionMessage.value = if (en) {
+                        "Live catalog synced ($versionLabel • $syncedCount records)"
+                    } else {
+                        "تمت مزامنة الكتالوج المباشر ($versionLabel • $syncedCount عنصر)"
+                    }
+                }
+                .onFailure { err ->
+                    _isSyncingCatalog.value = false
+                    _actionMessage.value = err.localizedMessage
+                        ?: if (en) "Live sync failed" else "تعذرت المزامنة المباشرة"
+                }
+        }
+    }
+
+    fun downloadAndInstallUpdate(info: AppUpdateInfo) {
+        val downloader = apkDownloader
+        val en = isEnglish()
+        if (downloader == null) {
+            _appUpdateState.value = AppUpdateState.Error(
+                if (en) "Installer unavailable" else "مثبت التحديث غير متاح"
+            )
+            return
+        }
+        viewModelScope.launch {
+            _appUpdateState.value = AppUpdateState.Downloading(info, 0)
+            downloader.downloadApk(info) { pct ->
+                _appUpdateState.value = AppUpdateState.Downloading(info, pct)
+            }.onSuccess { localPath ->
+                when (val result = downloader.installLocalApk(localPath)) {
+                    ApkInstallResult.LaunchedInstaller -> {
+                        _appUpdateState.value = AppUpdateState.ReadyToInstall(info, localPath)
+                    }
+                    ApkInstallResult.NeedsInstallPermission -> {
+                        _appUpdateState.value = AppUpdateState.InstallPermissionRequired(info, localPath)
+                    }
+                    ApkInstallResult.OpenedBrowserFallback -> {
+                        _appUpdateState.value = AppUpdateState.Idle
+                    }
+                    is ApkInstallResult.Failed -> {
+                        _appUpdateState.value = AppUpdateState.Error(result.message)
+                    }
+                }
+            }.onFailure { err ->
+                _appUpdateState.value = AppUpdateState.Error(
+                    err.localizedMessage ?: if (en) "Download failed" else "تعذر تحميل التحديث"
+                )
+            }
+        }
+    }
+
+    fun openInstallPermissionSettings() {
+        apkDownloader?.openInstallPermissionSettings()
+    }
+
+    fun retryPendingInstall() {
+        val state = _appUpdateState.value
+        val (info, path) = when (state) {
+            is AppUpdateState.InstallPermissionRequired -> state.info to state.localApkPath
+            is AppUpdateState.ReadyToInstall -> state.info to state.localApkPath
+            else -> return
+        }
+        val downloader = apkDownloader ?: return
+        when (val result = downloader.installLocalApk(path)) {
+            ApkInstallResult.LaunchedInstaller -> {
+                _appUpdateState.value = AppUpdateState.ReadyToInstall(info, path)
+            }
+            ApkInstallResult.NeedsInstallPermission -> {
+                _appUpdateState.value = AppUpdateState.InstallPermissionRequired(info, path)
+            }
+            ApkInstallResult.OpenedBrowserFallback -> {
+                _appUpdateState.value = AppUpdateState.Idle
+            }
+            is ApkInstallResult.Failed -> {
+                _appUpdateState.value = AppUpdateState.Error(result.message)
+            }
+        }
+    }
+
     private fun initializeUser() {
         viewModelScope.launch {
             repository.ensureUserInitialized().onFailure { _actionMessage.value = it.localizedMessage }
@@ -235,6 +433,60 @@ class PharmacyViewModel(
         _selectedHomeCategory.value = categoryId
     }
 
+    fun selectActivePharmacy(pharmacyId: String) {
+        val pharmacy = PharmacyCatalog.pharmacies.firstOrNull { it.id == pharmacyId } ?: return
+        _selectedPharmacyId.value = pharmacy.id
+        val en = isEnglish()
+        val etaMins = pharmacy.estimatedFasterEtaMinutes(_userCoordinates.value)
+        _actionMessage.value = if (en) {
+            "Active pharmacy: ${pharmacy.nameEn} (~$etaMins mins)"
+        } else {
+            "الصيدلية النشطة: ${pharmacy.nameAr} (خلال $etaMins دقيقة)"
+        }
+    }
+
+    fun updateUserCoordinates(latitude: Double, longitude: Double) {
+        _userCoordinates.value = latitude to longitude
+    }
+
+    fun selectClosestPharmacyForFasterDelivery(only24h: Boolean = false): Pharmacy {
+        val coords = _userCoordinates.value
+        val closest = PharmacyCatalog.closestOpenPharmacy(coords, only24h = only24h)
+        _selectedPharmacyId.value = closest.id
+        val en = isEnglish()
+        val etaMins = closest.estimatedFasterEtaMinutes(coords)
+        _actionMessage.value = if (en) {
+            "Selected closest pharmacy: ${closest.nameEn} (~$etaMins mins delivery)"
+        } else {
+            "تم اختيار أقرب صيدلية: ${closest.nameAr} (توصيل أسرع خلال $etaMins دقيقة)"
+        }
+        return closest
+    }
+
+    fun offerFor(productId: String): ResolvedProductOffer {
+        resolvedOffersByProduct.value[productId]?.let { return it }
+        val product = findProduct(productId)
+        val pharmacy = selectedPharmacy.value
+        return PharmacyCatalog.resolveProductOffer(
+            product = product,
+            pharmacy = pharmacy,
+            catalogOverride = liveCatalogOverrides.value[productId],
+            inventoryItem = activePharmacyInventory.value["${pharmacy.id}:$productId"]
+        )
+    }
+
+    fun effectiveUnitPriceFor(cartItem: CartItem): Double {
+        return resolvedOffersByProduct.value[cartItem.productId]?.effectivePriceMad ?: cartItem.priceUsd
+    }
+
+    fun reconcileCartItems(cartItems: List<CartItem>): List<CartItem> {
+        val offers = resolvedOffersByProduct.value
+        return cartItems.map { item ->
+            val livePrice = offers[item.productId]?.effectivePriceMad
+            if (livePrice != null) item.copy(priceUsd = livePrice) else item
+        }
+    }
+
     fun markNotificationRead(notificationId: String) {
         if (notificationId.isBlank()) return
         _fallbackReadIds.update { it + notificationId }
@@ -261,8 +513,18 @@ class PharmacyViewModel(
 
     fun addToCart(product: Product, quantity: Int = 1) {
         val en = isEnglish()
+        val offer = offerFor(product.id)
+        if (offer.stockStatus == PharmacyStockStatus.RESTOCKING) {
+            val pharmName = selectedPharmacy.value.localizedName(en)
+            _actionMessage.value = if (en) {
+                "${product.nameEn} is restocking at $pharmName — switch pharmacy to order"
+            } else {
+                "${product.nameAr} غير متوفر حالياً في $pharmName — اختر صيدلية أخرى متوفرة"
+            }
+            return
+        }
         viewModelScope.launch {
-            repository.addOrIncrementCartItem(product, quantity)
+            repository.addOrIncrementCartItem(product, quantity, unitPriceOverride = offer.effectivePriceMad)
                 .onSuccess {
                     val name = product.localizedName(en)
                     _actionMessage.value = if (en) "Added $name to cart" else "تمت إضافة $name إلى السلة"
@@ -359,27 +621,31 @@ class PharmacyViewModel(
     ) {
         if (_isSubmittingOrder.value) return
         val en = isEnglish()
+        val reconciledItems = reconcileCartItems(cartItems)
+        val pharmacy = selectedPharmacy.value
         _isSubmittingOrder.value = true
         viewModelScope.launch {
             repository.placeOrder(
                 paymentMethod = paymentMethod,
-                cartItems = cartItems,
+                cartItems = reconciledItems,
                 deliveryLocation = deliveryLocation,
                 cardLast4 = cardLast4,
                 deliveryAddress = deliveryAddress,
                 contactPhone = contactPhone,
                 hasPrescription = hasPrescription,
-                prescriptionAttached = prescriptionAttached
+                prescriptionAttached = prescriptionAttached,
+                pharmacyId = pharmacy.id,
+                pharmacyName = pharmacy.localizedName(en)
             ).onSuccess {
                 _isSubmittingOrder.value = false
                 val locEn = PharmacyCatalog.localizeLocation(deliveryLocation, true)
-                val itemTotal = cartItems.sumOf { it.quantity }
+                val itemTotal = reconciledItems.sumOf { it.quantity }
                 val orderAlert = AppNotification(
                     id = "notif_order_${System.currentTimeMillis()}",
                     titleAr = "تم تأكيد طلبك ($itemTotal منتجات)",
                     titleEn = "Order Confirmed ($itemTotal items)",
-                    bodyAr = "جاري تجهيز أدويتك في أقرب صيدلية للتوصيل إلى $deliveryLocation.",
-                    bodyEn = "A nearby pharmacy is preparing your order for delivery to $locEn.",
+                    bodyAr = "جاري تجهيز أدويتك في ${pharmacy.nameAr} للتوصيل إلى $deliveryLocation.",
+                    bodyEn = "${pharmacy.nameEn} is preparing your order for delivery to $locEn.",
                     timeAr = "الآن",
                     timeEn = "Just now",
                     unread = true,
@@ -414,7 +680,10 @@ class PharmacyViewModel(
         viewModelScope.launch {
             var allOk = true
             parsed.forEach { (product, qty) ->
-                if (repository.addOrIncrementCartItem(product, qty).isFailure) allOk = false
+                val price = offerFor(product.id).effectivePriceMad
+                if (repository.addOrIncrementCartItem(product, qty, unitPriceOverride = price).isFailure) {
+                    allOk = false
+                }
             }
             if (allOk) {
                 _actionMessage.value = if (en) "Added previous items to cart" else "تمت إضافة منتجات الطلب السابق إلى السلة"

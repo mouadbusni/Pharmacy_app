@@ -41,6 +41,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.data.catalog.PharmacyCatalog
 import com.example.data.model.CartItem
+import com.example.data.model.Pharmacy
+import com.example.data.model.ResolvedProductOffer
 import com.example.ui.components.BackCircleButton
 import com.example.ui.components.ErrorStateCard
 import com.example.ui.components.HeaderBadgeIndicator
@@ -64,17 +66,27 @@ fun CartScreen(
     onProceedCheckout: () -> Unit,
     onBrowseProducts: () -> Unit,
     onRetry: () -> Unit,
+    resolvedOffersByProduct: Map<String, ResolvedProductOffer> = emptyMap(),
+    activePharmacy: Pharmacy? = null,
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
     val cartItems = (cartState as? UiState.Success)?.data ?: emptyList()
-    val subtotal = cartItems.sumOf { it.priceUsd * it.quantity }
-    val savings = remember(cartItems) {
+    val subtotal = remember(cartItems, resolvedOffersByProduct) {
+        cartItems.sumOf { item ->
+            val unitPrice = resolvedOffersByProduct[item.productId]?.effectivePriceMad ?: item.priceUsd
+            unitPrice * item.quantity
+        }
+    }
+    val savings = remember(cartItems, resolvedOffersByProduct) {
         cartItems.sumOf { item ->
             val prod = PharmacyCatalog.products.firstOrNull { it.id == item.productId }
-            val orig = prod?.originalPriceUsd
-            if (prod?.hasDiscount == true && orig != null && orig > item.priceUsd) {
-                (orig - item.priceUsd) * item.quantity
+            val offer = resolvedOffersByProduct[item.productId]
+            val unitPrice = offer?.effectivePriceMad ?: item.priceUsd
+            val orig = offer?.effectiveOriginalPriceMad ?: prod?.originalPriceUsd
+            val discountPct = offer?.effectiveDiscountPercent ?: prod?.discountPercent ?: 0
+            if (discountPct > 0 && orig != null && orig > unitPrice) {
+                (orig - unitPrice) * item.quantity
             } else {
                 0.0
             }
@@ -194,7 +206,7 @@ fun CartScreen(
                                 Spacer(modifier = Modifier.height(20.dp))
                                 Button(
                                     onClick = onBrowseProducts,
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = RoundedCornerShape(50),
                                     colors = ButtonDefaults.buttonColors(containerColor = ForestGreen)
                                 ) {
                                     Text(strings.browseProducts, color = PureWhite)
@@ -214,9 +226,27 @@ fun CartScreen(
                                 contentPadding = PaddingValues(bottom = 24.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
+                                if (activePharmacy != null) {
+                                    item {
+                                        Surface(
+                                            shape = RoundedCornerShape(50),
+                                            color = MintSoft,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text(
+                                                text = "${strings.activePharmacyPrefix}: ${activePharmacy.localizedName(strings.isEnglish)}",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = ForestGreen,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                            )
+                                        }
+                                    }
+                                }
                                 items(cartItems, key = { it.productId.ifBlank { it.id } }) { item ->
                                     CartItemRow(
                                         item = item,
+                                        resolvedOffer = resolvedOffersByProduct[item.productId],
                                         onUpdateQty = onUpdateQty,
                                         onRemoveItem = onRemoveItem
                                     )
@@ -240,7 +270,7 @@ fun CartScreen(
                                 )
                                 Button(
                                     onClick = onProceedCheckout,
-                                    shape = RoundedCornerShape(18.dp),
+                                    shape = RoundedCornerShape(50),
                                     colors = ButtonDefaults.buttonColors(containerColor = ForestGreen),
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -262,9 +292,27 @@ fun CartScreen(
                             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            if (activePharmacy != null) {
+                                item {
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = MintSoft,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = "${strings.activePharmacyPrefix}: ${activePharmacy.localizedName(strings.isEnglish)}",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = ForestGreen,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                        )
+                                    }
+                                }
+                            }
                             items(cartItems, key = { it.productId.ifBlank { it.id } }) { item ->
                                 CartItemRow(
                                     item = item,
+                                    resolvedOffer = resolvedOffersByProduct[item.productId],
                                     onUpdateQty = onUpdateQty,
                                     onRemoveItem = onRemoveItem
                                 )
@@ -293,7 +341,7 @@ fun CartScreen(
                         ) {
                             Button(
                                 onClick = onProceedCheckout,
-                                shape = RoundedCornerShape(18.dp),
+                                shape = RoundedCornerShape(50),
                                 colors = ButtonDefaults.buttonColors(containerColor = ForestGreen),
                                 modifier = Modifier
                                     .fillMaxWidth()

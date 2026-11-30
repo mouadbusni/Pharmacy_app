@@ -226,7 +226,7 @@ fun LoginScreen(
                         )
                     },
                     enabled = !isLoading,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = ForestGreen,
                         contentColor = PureWhite
@@ -275,7 +275,7 @@ fun LoginScreen(
                         )
                     },
                     enabled = !isLoading,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = CircleShape,
                     border = BorderStroke(1.dp, BorderSubtle),
                     modifier = Modifier
                         .size(58.dp)
@@ -293,7 +293,7 @@ fun LoginScreen(
 
                 OutlinedButton(
                     onClick = onAdminSkipSignIn,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(50),
                     border = BorderStroke(1.dp, ForestGreen.copy(alpha = 0.4f)),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = ForestGreen

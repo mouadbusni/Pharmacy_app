@@ -49,6 +49,7 @@ import com.example.data.catalog.PharmacyCatalog
 import com.example.data.model.PrescriptionFilter
 import com.example.data.model.Product
 import com.example.data.model.RecentSearch
+import com.example.data.model.ResolvedProductOffer
 import com.example.ui.components.BackCircleButton
 import com.example.ui.components.CategoryCircleItem
 import com.example.ui.components.ErrorStateCard
@@ -79,6 +80,7 @@ fun SearchProductsScreen(
     onSubmitSearch: (String) -> Unit,
     onDeleteRecentSearch: (String) -> Unit,
     onRetry: () -> Unit,
+    resolvedOffersByProduct: Map<String, ResolvedProductOffer> = emptyMap(),
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -118,42 +120,47 @@ fun SearchProductsScreen(
         val maxContentWidth = if (isWide) 860.dp else 600.dp
         val columns = if (isWide) 3 else 2
 
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .widthIn(max = maxContentWidth)
-                .fillMaxSize(),
-            contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .fillMaxSize()
         ) {
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 18.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BackCircleButton(onClick = onBack)
+                Text(
+                    text = strings.productsTitle,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = TextPrimary
+                )
+                HeaderCircleIconButton(
+                    onClick = onOpenCart,
+                    contentDescription = strings.cartTitle,
+                    badgeCount = cartCount
                 ) {
-                    BackCircleButton(onClick = onBack)
-                    Text(
-                        text = strings.productsTitle,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = TextPrimary
-                    )
-                    HeaderCircleIconButton(
-                        onClick = onOpenCart,
+                    Icon(
+                        imageVector = Icons.Filled.ShoppingBag,
                         contentDescription = strings.cartTitle,
-                        badgeCount = cartCount
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.ShoppingBag,
-                            contentDescription = strings.cartTitle,
-                            tint = ForestGreen,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                        tint = ForestGreen,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
+
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .testTag("products_lazy_list"),
+                contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
 
             item {
                 OutlinedTextField(
@@ -187,21 +194,24 @@ fun SearchProductsScreen(
                                     )
                                 }
                             }
-                            Surface(
-                                onClick = { onSubmitSearch(query) },
-                                shape = CircleShape,
-                                color = ForestGreen,
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .size(38.dp)
+                            Box(
+                                modifier = Modifier.minimumInteractiveComponentSize(),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Search,
-                                        contentDescription = strings.searchAction,
-                                        tint = PureWhite,
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                                Surface(
+                                    onClick = { onSubmitSearch(query) },
+                                    shape = CircleShape,
+                                    color = ForestGreen,
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Search,
+                                            contentDescription = strings.searchAction,
+                                            tint = PureWhite,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -209,7 +219,7 @@ fun SearchProductsScreen(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { onSubmitSearch(query) }),
                     singleLine = true,
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(50),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = PureWhite,
                         unfocusedContainerColor = PureWhite,
@@ -248,7 +258,7 @@ fun SearchProductsScreen(
                                     items(recentSearches, key = { it.id.ifBlank { it.query } }) { chip ->
                                         Surface(
                                             onClick = { query = chip.query },
-                                            shape = RoundedCornerShape(14.dp),
+                                            shape = RoundedCornerShape(50),
                                             color = PureWhite,
                                             border = BorderStroke(1.dp, BorderSubtle)
                                         ) {
@@ -351,6 +361,7 @@ fun SearchProductsScreen(
                             ProductCard(
                                 product = prod,
                                 isFavorite = isFav,
+                                resolvedOffer = resolvedOffersByProduct[prod.id],
                                 onCardClick = { onOpenProduct(prod) },
                                 onAddClick = { onAddToCart(prod) },
                                 onToggleFavorite = { onToggleFavorite(prod, isFav) },
@@ -363,6 +374,7 @@ fun SearchProductsScreen(
                     }
                 }
             }
+        }
         }
     }
 }

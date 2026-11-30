@@ -198,7 +198,7 @@ private fun EmptyOrdersCard(onBrowseProducts: () -> Unit) {
             Spacer(modifier = Modifier.height(18.dp))
             Button(
                 onClick = onBrowseProducts,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(containerColor = ForestGreen)
             ) {
                 Text(strings.browseProducts, color = PureWhite)
@@ -258,6 +258,16 @@ private fun OrderTimelineCard(
                         color = TextPrimary,
                         fontWeight = FontWeight.Bold
                     )
+                    if (!order.pharmacyName.isNullOrBlank()) {
+                        Text(
+                            text = order.pharmacyName,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = ForestGreen,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     Text(
                         text = "${order.itemCount} ${strings.productsWord} • $methodLabel$cardSuffix",
                         style = MaterialTheme.typography.bodySmall,
@@ -367,7 +377,7 @@ private fun OrderTimelineCard(
                 if (nextStage != null) {
                     OutlinedButton(
                         onClick = { onUpdateOrderStatus(order.id, nextStage) },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(50),
                         border = BorderStroke(1.dp, ForestGreen),
                         modifier = Modifier
                             .weight(1f)
@@ -385,7 +395,7 @@ private fun OrderTimelineCard(
                 if (canReorder) {
                     Button(
                         onClick = { onReorderOrder(order) },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(containerColor = ForestGreen),
                         modifier = Modifier
                             .then(if (nextStage == null) Modifier.fillMaxWidth() else Modifier.weight(1f))

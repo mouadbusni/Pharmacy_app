@@ -8,6 +8,9 @@ import com.example.data.firebase.handleFirestoreError
 import com.example.data.model.CartItem
 import com.example.data.model.ChatMessage
 import com.example.data.model.FavoriteItem
+import com.example.data.model.LiveAppConfig
+import com.example.data.model.LiveCatalogProductOverride
+import com.example.data.model.PharmacyInventoryItem
 import com.example.data.model.PharmacyOrder
 import com.example.data.model.Product
 import com.example.data.model.RecentSearch
@@ -22,6 +25,7 @@ import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -149,6 +153,88 @@ class PharmacyRepository(
         )
     }
 
+    override fun observeLiveCatalogOverrides(): Flow<Map<String, LiveCatalogProductOverride>> = flow {
+        if (auth.currentUser == null) {
+            emit(emptyMap())
+            return@flow
+        }
+        emitAll(
+            db.collection("catalog_products")
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.toObjects(
+                        LiveCatalogProductOverride::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    ).associateBy { it.productId.ifBlank { it.id } }
+                }
+                .catch { emit(emptyMap()) }
+        )
+    }
+
+    override fun observePharmacyInventory(pharmacyId: String): Flow<Map<String, PharmacyInventoryItem>> = flow {
+        if (auth.currentUser == null || pharmacyId.isBlank()) {
+            emit(emptyMap())
+            return@flow
+        }
+        emitAll(
+            db.collection("pharmacy_inventory")
+                .document(pharmacyId)
+                .collection("items")
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.toObjects(
+                        PharmacyInventoryItem::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    ).associateBy { "${pharmacyId}:${it.productId.ifBlank { it.id }}" }
+                }
+                .catch { emit(emptyMap()) }
+        )
+    }
+
+    override fun observeLiveAppConfig(): Flow<LiveAppConfig?> = flow {
+        if (auth.currentUser == null) {
+            emit(null)
+            return@flow
+        }
+        emitAll(
+            db.collection("app_config").document("release")
+                .snapshots()
+                .map { snapshot ->
+                    if (snapshot.exists()) {
+                        snapshot.toObject(
+                            LiveAppConfig::class.java,
+                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        )
+                    } else null
+                }
+                .catch { emit(null) }
+        )
+    }
+
+    override suspend fun syncLiveCatalogNow(pharmacyId: String): Result<Int> = runCatching {
+        if (auth.currentUser == null) return@runCatching 0
+        var syncedCount = 0
+        runCatching {
+            syncedCount += db.collection("catalog_products").get().await().size()
+        }
+        if (pharmacyId.isNotBlank()) {
+            runCatching {
+                syncedCount += db.collection("pharmacy_inventory")
+                    .document(pharmacyId)
+                    .collection("items")
+                    .get()
+                    .await()
+                    .size()
+            }
+        }
+        runCatching {
+            if (db.collection("app_config").document("release").get().await().exists()) {
+                syncedCount += 1
+            }
+        }
+        syncedCount
+    }
+
     override suspend fun ensureUserInitialized(): Result<Unit> = executeWrite("users", OperationType.WRITE) { setPath ->
         val uid = requireSignedInUserId(auth)
         val userRef = db.collection("users").document(uid)
@@ -217,7 +303,11 @@ class PharmacyRepository(
         userRef.update(updates).await()
     }
 
-    override suspend fun addOrIncrementCartItem(product: Product, quantityToAdd: Int): Result<Unit> =
+    override suspend fun addOrIncrementCartItem(
+        product: Product,
+        quantityToAdd: Int,
+        unitPriceOverride: Double?
+    ): Result<Unit> =
         executeWrite("users", OperationType.WRITE) { setPath ->
             val uid = requireSignedInUserId(auth)
             require(quantityToAdd in 1..99)
@@ -227,10 +317,17 @@ class PharmacyRepository(
             if (existing.exists()) {
                 val currentQty = (existing.getLong("quantity") ?: 0L).toInt()
                 val nextQty = (currentQty + quantityToAdd).coerceIn(1, 99).toLong()
-                cartRef.update(FirestorePayloadBuilders.cartItemIncrementPayload(product, nextQty)).await()
+                cartRef.update(
+                    FirestorePayloadBuilders.cartItemIncrementPayload(product, nextQty, unitPriceOverride)
+                ).await()
             } else {
                 cartRef.set(
-                    FirestorePayloadBuilders.cartItemCreatePayload(uid, product, quantityToAdd.toLong())
+                    FirestorePayloadBuilders.cartItemCreatePayload(
+                        uid,
+                        product,
+                        quantityToAdd.toLong(),
+                        unitPriceOverride
+                    )
                 ).await()
             }
         }
@@ -315,7 +412,9 @@ class PharmacyRepository(
         deliveryAddress: String?,
         contactPhone: String?,
         hasPrescription: Boolean,
-        prescriptionAttached: Boolean
+        prescriptionAttached: Boolean,
+        pharmacyId: String?,
+        pharmacyName: String?
     ): Result<Unit> = executeWrite("users", OperationType.CREATE) { setPath ->
         val uid = requireSignedInUserId(auth)
         require(paymentMethod in listOf("mastercard", "visa", "cash"))
@@ -333,7 +432,9 @@ class PharmacyRepository(
             deliveryAddress = deliveryAddress,
             contactPhone = contactPhone,
             hasPrescription = hasPrescription,
-            prescriptionAttached = prescriptionAttached
+            prescriptionAttached = prescriptionAttached,
+            pharmacyId = pharmacyId,
+            pharmacyName = pharmacyName
         )
         orderRef.set(payload).await()
 

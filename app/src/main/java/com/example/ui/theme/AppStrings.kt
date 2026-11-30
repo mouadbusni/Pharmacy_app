@@ -240,9 +240,52 @@ data class AppStrings(
     val unreadBadgeLabel: String,
     val profileDefaultUserName: String,
     val profileAdminSubtitle: String,
-    val changeNeighborhoodLabel: String
+    val changeNeighborhoodLabel: String,
+    // Live Sync, Active Pharmacy & One-Tap APK Updates
+    val activePharmacyPrefix: String,
+    val switchPharmacyCta: String,
+    val chooseActivePharmacyTitle: String,
+    val livePricesAndStockSubtitle: String,
+    val officialPpmBadge: String,
+    val restockingAtSelectedPharmacy: String,
+    val availableAtOtherPharmacies: String,
+    val liveSyncTitle: String,
+    val liveSyncNowAction: String,
+    val liveSyncIdleSummary: String,
+    val liveSyncSuccessMessage: String,
+    val catalogVersionLabel: String,
+    val downloadingApkLabel: String,
+    val installUpdateAction: String,
+    val allowUnknownSourcesAction: String,
+    val unknownSourcesHint: String,
+    val developerDiagnosticsTitle: String,
+    val promoCtaLabel: String,
+    val orderFromPharmacyLabel: String,
+    val setActiveAndChatLabel: String,
+    val map: NearbyMapStrings
 ) {
-    fun formatPrice(amount: Double): String = "${amount.toInt()} $currencySymbol"
+    fun formatPrice(amount: Double): String =
+        String.format(java.util.Locale.US, "%.2f %s", amount, currencySymbol)
 }
+
+data class NearbyMapStrings(
+    val quickNearbyMap: String,
+    val nearbyMapTitle: String,
+    val useMyLocation: String,
+    val locatingUser: String,
+    val locationPermissionHint: String,
+    val enableLocationBtn: String,
+    val closestPharmacyBadge: String,
+    val selectClosestFastestBtn: String,
+    val selectForFasterDeliveryBtn: String,
+    val activeForDeliveryBadge: String,
+    val fasterEtaPrefix: String,
+    val minutesSuffix: String,
+    val mapApiKeyMissingTitle: String,
+    val mapApiKeyMissingBody: String,
+    val openMapViewCta: String,
+    val viewPharmacyStoreCta: String,
+    val pickOnMapCta: String
+)
 
 val LocalAppStrings = staticCompositionLocalOf { ArabicStrings }

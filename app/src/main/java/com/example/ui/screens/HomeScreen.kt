@@ -41,10 +41,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.catalog.PharmacyCatalog
+import com.example.data.model.LiveAppConfig
 import com.example.data.model.Pharmacy
 import com.example.data.model.PharmacySchedule
 import com.example.data.model.PharmacyScheduleFilter
 import com.example.data.model.Product
+import com.example.data.model.ResolvedProductOffer
 import com.example.data.update.AppUpdateInfo
 import com.example.data.update.AppUpdateState
 import com.example.ui.components.AppUpdateBannerCard
@@ -74,6 +76,7 @@ fun HomeScreen(
     onOpenProduct: (Product) -> Unit,
     onOpenPharmacy: (Pharmacy) -> Unit,
     onOpenPharmaciesList: () -> Unit,
+    onOpenPharmaciesMap: () -> Unit = {},
     onOpen24hPharmacies: () -> Unit,
     onAddToCart: (Product) -> Unit,
     onToggleFavorite: (Product, Boolean) -> Unit,
@@ -82,10 +85,18 @@ fun HomeScreen(
     onDismissUpdate: (String) -> Unit = {},
     unreadNotificationsCount: Int = 0,
     listState: LazyListState = rememberLazyListState(),
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    activePharmacy: Pharmacy = PharmacyCatalog.pharmacies.first(),
+    userCoordinates: Pair<Double, Double>? = null,
+    onSelectActivePharmacy: (String) -> Unit = {},
+    resolvedOffersByProduct: Map<String, ResolvedProductOffer> = emptyMap(),
+    liveAppConfig: LiveAppConfig? = null,
+    onOpenInstallSettings: () -> Unit = {},
+    onRetryInstall: () -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
     var showLocationSheet by remember { mutableStateOf(false) }
+    var showPharmacySheet by remember { mutableStateOf(false) }
     var selectedScheduleFilter by rememberSaveable { mutableStateOf(PharmacyScheduleFilter.ALL) }
 
     val filteredProducts = remember(selectedCategoryId) {
@@ -101,12 +112,13 @@ fun HomeScreen(
         isEnglish = strings.isEnglish
     )
 
-    val filteredPharmacies = remember(selectedScheduleFilter) {
-        when (selectedScheduleFilter) {
+    val filteredPharmacies = remember(selectedScheduleFilter, userCoordinates) {
+        val base = when (selectedScheduleFilter) {
             PharmacyScheduleFilter.ALL -> PharmacyCatalog.pharmacies
             PharmacyScheduleFilter.ALWAYS_24H -> PharmacyCatalog.pharmacies.filter { it.isAlways24h }
             PharmacyScheduleFilter.DAY_DUTY -> PharmacyCatalog.pharmacies.filter { it.schedule == PharmacySchedule.DAY_DUTY }
         }
+        PharmacyCatalog.sortedByDistanceFrom(userCoordinates, base)
     }
 
     BoxWithConstraints(
@@ -138,20 +150,32 @@ fun HomeScreen(
                 )
             }
 
-            if (updateState is AppUpdateState.UpdateAvailable && !updateState.isDismissed) {
+            val showUpdateBanner = (updateState is AppUpdateState.UpdateAvailable && !updateState.isDismissed) ||
+                updateState is AppUpdateState.Downloading ||
+                updateState is AppUpdateState.InstallPermissionRequired
+            if (showUpdateBanner) {
                 item(key = "home_update_banner_item") {
                     AppUpdateBannerCard(
                         updateState = updateState,
                         onUpdateNow = onUpdateNow,
-                        onDismiss = onDismissUpdate
+                        onDismiss = onDismissUpdate,
+                        onOpenInstallSettings = onOpenInstallSettings,
+                        onRetryInstall = onRetryInstall
                     )
                 }
             }
 
             item {
+                ActivePharmacySelectorPill(
+                    activePharmacy = activePharmacy,
+                    onClick = { showPharmacySheet = true }
+                )
+            }
+
+            item {
                 Surface(
                     onClick = { onOpenSearch("all") },
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(50),
                     color = PureWhite,
                     shadowElevation = 2.dp,
                     border = BorderStroke(1.dp, BorderSubtle),
@@ -200,13 +224,15 @@ fun HomeScreen(
                 HomeQuickShortcutsRow(
                     onOpenPharmaciesList = onOpenPharmaciesList,
                     onOpen24hPharmacies = onOpen24hPharmacies,
-                    onOpenChats = onOpenChats
+                    onOpenChats = onOpenChats,
+                    onOpenPharmaciesMap = onOpenPharmaciesMap
                 )
             }
 
             item {
                 HomePromoBanner(
                     isWide = isWide,
+                    liveConfig = liveAppConfig,
                     onOpenVitamins = { onOpenSearch("vitamins") }
                 )
             }
@@ -252,6 +278,7 @@ fun HomeScreen(
                                 onCardClick = { onOpenProduct(product) },
                                 onAddClick = { onAddToCart(product) },
                                 onToggleFavorite = { onToggleFavorite(product, isFav) },
+                                resolvedOffer = resolvedOffersByProduct[product.id],
                                 modifier = Modifier.width(if (isWide) 182.dp else 168.dp)
                             )
                         }
@@ -285,6 +312,7 @@ fun HomeScreen(
                             PharmacyListCard(
                                 pharmacy = pharmacy,
                                 onClick = { onOpenPharmacy(pharmacy) },
+                                userCoordinates = userCoordinates,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -296,6 +324,7 @@ fun HomeScreen(
                     PharmacyListCard(
                         pharmacy = pharmacy,
                         onClick = { onOpenPharmacy(pharmacy) },
+                        userCoordinates = userCoordinates,
                         modifier = Modifier.padding(horizontal = 18.dp)
                     )
                 }
@@ -308,6 +337,16 @@ fun HomeScreen(
             selectedLocation = selectedLocation,
             onSelectLocation = onSelectLocation,
             onDismiss = { showLocationSheet = false }
+        )
+    }
+
+    if (showPharmacySheet) {
+        ActivePharmacyPickerSheet(
+            selectedPharmacyId = activePharmacy.id,
+            userCoordinates = userCoordinates,
+            onSelectPharmacy = onSelectActivePharmacy,
+            onOpenMap = onOpenPharmaciesMap,
+            onDismiss = { showPharmacySheet = false }
         )
     }
 }

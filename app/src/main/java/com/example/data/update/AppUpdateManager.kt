@@ -29,6 +29,9 @@ sealed interface AppUpdateState {
     data class UpToDate(val currentVersion: String) : AppUpdateState
     data class NoReleasesYet(val repoSlug: String) : AppUpdateState
     data class UpdateAvailable(val info: AppUpdateInfo, val isDismissed: Boolean) : AppUpdateState
+    data class Downloading(val info: AppUpdateInfo, val progressPercent: Int) : AppUpdateState
+    data class ReadyToInstall(val info: AppUpdateInfo, val localApkPath: String) : AppUpdateState
+    data class InstallPermissionRequired(val info: AppUpdateInfo, val localApkPath: String) : AppUpdateState
     data class Error(val message: String) : AppUpdateState
 }
 

@@ -43,8 +43,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.example.data.catalog.PharmacyCatalog
-import com.example.data.model.CartItem
 import com.example.ui.theme.BorderSubtle
 import com.example.ui.theme.ForestGreen
 import com.example.ui.theme.LocalAppStrings
@@ -366,7 +364,7 @@ internal fun CheckoutRxVerificationCard(
             }
             OutlinedButton(
                 onClick = onPickPhotoClick,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = ForestGreen),
                 border = BorderStroke(1.dp, ForestGreen.copy(alpha = 0.5f)),
                 modifier = Modifier
@@ -391,78 +389,4 @@ internal fun CheckoutRxVerificationCard(
     }
 }
 
-@Composable
-internal fun CheckoutOrderSummaryCard(
-    cartItems: List<CartItem>,
-    total: Double
-) {
-    val strings = LocalAppStrings.current
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = NeutralBackground,
-        border = BorderStroke(1.dp, BorderSubtle),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = strings.orderSummaryTitle,
-                style = MaterialTheme.typography.titleSmall,
-                color = TextPrimary,
-                fontWeight = FontWeight.Bold
-            )
-            cartItems.forEach { item ->
-                val prod = PharmacyCatalog.products.firstOrNull { it.id == item.productId }
-                val name = prod?.localizedName(strings.isEnglish) ?: item.productName
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "${item.quantity}× $name",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = strings.formatPrice(item.priceUsd * item.quantity),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextPrimary,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(BorderSubtle)
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = strings.totalLabel,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = TextPrimary,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = strings.formatPrice(total),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = ForestGreen,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-    }
-}
 

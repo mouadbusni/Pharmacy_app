@@ -45,6 +45,7 @@ import com.example.data.model.AppNotification
 import com.example.data.model.FavoriteItem
 import com.example.data.model.NotificationTarget
 import com.example.data.model.Product
+import com.example.data.model.ResolvedProductOffer
 import com.example.ui.components.BackCircleButton
 import com.example.ui.components.ErrorStateCard
 import com.example.ui.components.LoadingStateCard
@@ -68,6 +69,7 @@ fun FavoritesScreen(
     onAddToCart: (Product) -> Unit,
     onToggleFavorite: (Product, Boolean) -> Unit,
     onRetry: () -> Unit,
+    resolvedOffersByProduct: Map<String, ResolvedProductOffer> = emptyMap(),
     listState: LazyListState = rememberLazyListState(),
     modifier: Modifier = Modifier
 ) {
@@ -181,6 +183,7 @@ fun FavoritesScreen(
                                     ProductCard(
                                         product = prod,
                                         isFavorite = true,
+                                        resolvedOffer = resolvedOffersByProduct[prod.id],
                                         onCardClick = { onOpenProduct(prod) },
                                         onAddClick = { onAddToCart(prod) },
                                         onToggleFavorite = { onToggleFavorite(prod, true) },
@@ -329,7 +332,7 @@ fun NotificationsScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 if (notif.unread) {
                                     Surface(
-                                        shape = RoundedCornerShape(8.dp),
+                                        shape = RoundedCornerShape(50),
                                         color = ForestGreen
                                     ) {
                                         Text(

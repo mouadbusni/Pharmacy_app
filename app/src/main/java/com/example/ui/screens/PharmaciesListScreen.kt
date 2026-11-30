@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material3.FilterChip
@@ -72,8 +73,10 @@ import com.example.ui.theme.TextSecondary
 fun PharmaciesListScreen(
     cartCount: Int,
     initialScheduleFilter: PharmacyScheduleFilter = PharmacyScheduleFilter.ALL,
+    userCoordinates: Pair<Double, Double>? = null,
     onBack: () -> Unit,
     onOpenCart: () -> Unit,
+    onOpenMap: () -> Unit = {},
     onOpenPharmacy: (Pharmacy) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -85,7 +88,7 @@ fun PharmaciesListScreen(
     var selectedOpenFilter by rememberSaveable { mutableStateOf(PharmacyOpenFilter.ALL) }
     var selectedSortOption by rememberSaveable { mutableStateOf(PharmacySortOption.NEAREST) }
 
-    val filtered = remember(query, selectedScheduleFilter, selectedOpenFilter, selectedSortOption) {
+    val filtered = remember(query, selectedScheduleFilter, selectedOpenFilter, selectedSortOption, userCoordinates) {
         val trimmed = query.trim()
         val matched = PharmacyCatalog.pharmacies.filter { pharmacy ->
             val scheduleMatch = when (selectedScheduleFilter) {
@@ -104,12 +107,12 @@ fun PharmaciesListScreen(
             scheduleMatch && openMatch && queryMatch
         }
         when (selectedSortOption) {
-            PharmacySortOption.NEAREST -> matched.sortedBy { it.distanceKmValue() }
+            PharmacySortOption.NEAREST -> matched.sortedBy { it.effectiveDistanceKm(userCoordinates) }
             PharmacySortOption.TOP_RATED -> matched.sortedByDescending { it.rating }
             PharmacySortOption.OPEN_24H_FIRST -> matched.sortedWith(
                 compareByDescending<Pharmacy> { it.isAlways24h }
                     .thenByDescending { it.openNow }
-                    .thenBy { it.distanceKmValue() }
+                    .thenBy { it.effectiveDistanceKm(userCoordinates) }
             )
         }
     }
@@ -125,28 +128,57 @@ fun PharmaciesListScreen(
         val isWide = maxWidth >= 600.dp
         val maxContentWidth = if (isWide) 860.dp else 600.dp
 
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .widthIn(max = maxContentWidth)
-                .fillMaxSize(),
-            contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .fillMaxSize()
         ) {
-            item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BackCircleButton(onClick = onBack)
+                Text(
+                    text = strings.pharmaciesTitle,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = TextPrimary
+                )
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 18.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    BackCircleButton(onClick = onBack)
-                    Text(
-                        text = strings.pharmaciesTitle,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = TextPrimary
-                    )
+                    Surface(
+                        onClick = onOpenMap,
+                        shape = RoundedCornerShape(50),
+                        color = MintSoft,
+                        border = BorderStroke(1.dp, ForestGreen.copy(alpha = 0.3f)),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("pharmacies_open_map_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Map,
+                                contentDescription = strings.map.openMapViewCta,
+                                tint = ForestGreen,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Text(
+                                text = strings.map.openMapViewCta,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = ForestGreen,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                     HeaderCircleIconButton(
                         onClick = onOpenCart,
                         contentDescription = strings.cartTitle,
@@ -161,6 +193,14 @@ fun PharmaciesListScreen(
                     }
                 }
             }
+
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
 
             item {
                 OutlinedTextField(
@@ -211,7 +251,7 @@ fun PharmaciesListScreen(
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(50),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = PureWhite,
                         unfocusedContainerColor = PureWhite,
@@ -248,6 +288,7 @@ fun PharmaciesListScreen(
                                     PharmacyOpenFilter.OPEN_NOW
                                 }
                             },
+                            shape = RoundedCornerShape(50),
                             label = { Text(strings.filterOpenNowLabel) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MintSoft,
@@ -265,6 +306,7 @@ fun PharmaciesListScreen(
                         FilterChip(
                             selected = selectedSortOption == option,
                             onClick = { selectedSortOption = option },
+                            shape = RoundedCornerShape(50),
                             label = { Text(label) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = ForestGreen,
@@ -341,6 +383,7 @@ fun PharmaciesListScreen(
                                 PharmacyListCard(
                                     pharmacy = pharmacy,
                                     onClick = { onOpenPharmacy(pharmacy) },
+                                    userCoordinates = userCoordinates,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -352,6 +395,7 @@ fun PharmaciesListScreen(
                         PharmacyListCard(
                             pharmacy = pharmacy,
                             onClick = { onOpenPharmacy(pharmacy) },
+                            userCoordinates = userCoordinates,
                             modifier = Modifier.padding(horizontal = 18.dp)
                         )
                     }
@@ -378,6 +422,7 @@ fun PharmaciesListScreen(
                                 PharmacyListCard(
                                     pharmacy = pharmacy,
                                     onClick = { onOpenPharmacy(pharmacy) },
+                                    userCoordinates = userCoordinates,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -389,11 +434,13 @@ fun PharmaciesListScreen(
                         PharmacyListCard(
                             pharmacy = pharmacy,
                             onClick = { onOpenPharmacy(pharmacy) },
+                            userCoordinates = userCoordinates,
                             modifier = Modifier.padding(horizontal = 18.dp)
                         )
                     }
                 }
             }
+        }
         }
     }
 }

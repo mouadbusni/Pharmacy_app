@@ -26,7 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
@@ -60,6 +60,7 @@ import androidx.credentials.CredentialManager
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.catalog.PharmacyCatalog
+import com.example.data.model.LiveAppConfig
 import com.example.data.model.PharmacyOrder
 import com.example.data.model.UserProfile
 import com.example.data.update.AppUpdateInfo
@@ -96,6 +97,12 @@ fun ProfileScreen(
     onSaveRepoAndCheck: (String) -> Unit = {},
     onCheckUpdates: () -> Unit = {},
     onDownloadUpdate: (AppUpdateInfo) -> Unit = {},
+    liveAppConfig: LiveAppConfig? = null,
+    isSyncingCatalog: Boolean = false,
+    lastSyncTimestampMillis: Long? = null,
+    onSyncLiveCatalog: () -> Unit = {},
+    onOpenInstallSettings: () -> Unit = {},
+    onRetryInstall: () -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
     modifier: Modifier = Modifier
 ) {
@@ -340,7 +347,7 @@ fun ProfileScreen(
                                 )
                             }
                         },
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(50),
                         color = ForestGreenLight,
                         border = BorderStroke(1.dp, PureWhite.copy(alpha = 0.18f)),
                         modifier = Modifier
@@ -407,11 +414,17 @@ fun ProfileScreen(
             repoInput = repoInput,
             repoValidationError = repoValidationError,
             updateState = updateState,
+            liveAppConfig = liveAppConfig,
+            isSyncingCatalog = isSyncingCatalog,
+            lastSyncTimestampMillis = lastSyncTimestampMillis,
+            onSyncLiveCatalog = onSyncLiveCatalog,
             onRepoInputChange = { repoInput = it },
             onSetRepoValidationError = { repoValidationError = it },
             onSaveRepoAndCheck = onSaveRepoAndCheck,
             onCheckUpdates = onCheckUpdates,
             onDownloadUpdate = onDownloadUpdate,
+            onOpenInstallSettings = onOpenInstallSettings,
+            onRetryInstall = onRetryInstall,
             onDismiss = { showUpdatesDialog = false }
         )
     }
@@ -454,7 +467,7 @@ private fun ProfileMenuRow(
                 )
             }
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
                 tint = TextSecondary,
                 modifier = Modifier.size(20.dp)

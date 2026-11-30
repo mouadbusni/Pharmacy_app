@@ -70,6 +70,8 @@ service cloud.firestore {
              (!('hasPrescription' in data) || data.hasPrescription is bool) &&
              (!('prescriptionAttached' in data) || data.prescriptionAttached is bool) &&
              (!('itemsSummary' in data) || (data.itemsSummary is string && data.itemsSummary.size() <= 400)) &&
+             (!('pharmacyId' in data) || isValidId(data.pharmacyId)) &&
+             (!('pharmacyName' in data) || (data.pharmacyName is string && data.pharmacyName.size() <= 140)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -159,7 +161,7 @@ service cloud.firestore {
                          incoming().userId == request.auth.uid &&
                          incoming().status == 'confirmed' &&
                          incoming().keys().hasAll(['userId', 'paymentMethod', 'subtotalUsd', 'deliveryUsd', 'totalUsd', 'itemCount', 'status', 'deliveryLocation', 'createdAt', 'updatedAt']) &&
-                         incoming().keys().hasOnly(['userId', 'paymentMethod', 'subtotalUsd', 'deliveryUsd', 'totalUsd', 'itemCount', 'status', 'deliveryLocation', 'cardLast4', 'deliveryAddress', 'contactPhone', 'hasPrescription', 'prescriptionAttached', 'itemsSummary', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'paymentMethod', 'subtotalUsd', 'deliveryUsd', 'totalUsd', 'itemCount', 'status', 'deliveryLocation', 'cardLast4', 'deliveryAddress', 'contactPhone', 'hasPrescription', 'prescriptionAttached', 'itemsSummary', 'pharmacyId', 'pharmacyName', 'createdAt', 'updatedAt']) &&
                          isValidPharmacyOrder(incoming());
 
         allow update: if isOwner(userId) &&
@@ -208,6 +210,26 @@ service cloud.firestore {
 
         allow delete: if isOwner(userId) && isValidId(pharmacyId) && isValidId(messageId);
       }
+    }
+
+    match /catalog_products/{productId} {
+      allow get, list: if isSignedIn();
+      allow write: if false;
+    }
+
+    match /pharmacy_inventory/{pharmacyId} {
+      allow get, list: if isSignedIn();
+      allow write: if false;
+
+      match /items/{productId} {
+        allow get, list: if isSignedIn();
+        allow write: if false;
+      }
+    }
+
+    match /app_config/{docId} {
+      allow get: if isSignedIn();
+      allow list, write: if false;
     }
   }
 }

@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -68,11 +69,15 @@ fun AppUpdateBannerCard(
     updateState: AppUpdateState,
     onUpdateNow: (AppUpdateInfo) -> Unit,
     onDismiss: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenInstallSettings: () -> Unit = {},
+    onRetryInstall: () -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
     val available = updateState as? AppUpdateState.UpdateAvailable
-    val visible = available != null && !available.isDismissed
+    val downloading = updateState as? AppUpdateState.Downloading
+    val permissionReq = updateState as? AppUpdateState.InstallPermissionRequired
+    val visible = (available != null && !available.isDismissed) || downloading != null || permissionReq != null
 
     AnimatedVisibility(
         visible = visible,
@@ -80,13 +85,13 @@ fun AppUpdateBannerCard(
         exit = fadeOut() + shrinkVertically(),
         modifier = modifier
     ) {
-        if (available != null) {
-            val info = available.info
+        val info = available?.info ?: downloading?.info ?: permissionReq?.info
+        if (info != null) {
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(22.dp),
                 color = MintSoft,
                 border = BorderStroke(1.2.dp, ForestGreen.copy(alpha = 0.35f)),
-                shadowElevation = 2.dp,
+                shadowElevation = 3.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 18.dp)
@@ -103,7 +108,7 @@ fun AppUpdateBannerCard(
                         Surface(
                             shape = CircleShape,
                             color = ForestGreen,
-                            modifier = Modifier.size(38.dp)
+                            modifier = Modifier.size(40.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
@@ -115,13 +120,18 @@ fun AppUpdateBannerCard(
                             }
                         }
                         Column(modifier = Modifier.weight(1f)) {
+                            val titleText = when {
+                                downloading != null -> "${strings.downloadingApkLabel} (${downloading.progressPercent}%)"
+                                permissionReq != null -> strings.unknownSourcesHint
+                                else -> "${strings.updateAvailableTitle} • ${info.tagName}"
+                            }
                             Text(
-                                text = "${strings.updateAvailableTitle} • ${info.tagName}",
+                                text = titleText,
                                 style = MaterialTheme.typography.titleSmall,
                                 color = ForestGreen,
                                 fontWeight = FontWeight.Bold
                             )
-                            if (info.releaseNotes.isNotBlank()) {
+                            if (downloading == null && permissionReq == null && info.releaseNotes.isNotBlank()) {
                                 Text(
                                     text = info.releaseNotes,
                                     style = MaterialTheme.typography.bodySmall,
@@ -133,38 +143,74 @@ fun AppUpdateBannerCard(
                         }
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TextButton(
-                            onClick = { onDismiss(info.tagName) },
+                    if (downloading != null) {
+                        LinearProgressIndicator(
+                            progress = { (downloading.progressPercent.coerceIn(0, 100)) / 100f },
+                            color = ForestGreen,
+                            trackColor = PureWhite,
                             modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("update_later_button")
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(50))
+                        )
+                    } else if (permissionReq != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = strings.laterAction,
-                                color = TextSecondary,
-                                style = MaterialTheme.typography.labelLarge
-                            )
+                            TextButton(
+                                onClick = onOpenInstallSettings,
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier.minimumInteractiveComponentSize()
+                            ) {
+                                Text(strings.allowUnknownSourcesAction, color = ForestGreen, fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Button(
+                                onClick = onRetryInstall,
+                                shape = RoundedCornerShape(50),
+                                colors = ButtonDefaults.buttonColors(containerColor = ForestGreen),
+                                modifier = Modifier.minimumInteractiveComponentSize()
+                            ) {
+                                Text(strings.installUpdateAction, color = PureWhite, fontWeight = FontWeight.Bold)
+                            }
                         }
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Button(
-                            onClick = { onUpdateNow(info) },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = ForestGreen),
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("update_now_button")
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = strings.updateNowAction,
-                                color = PureWhite,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold
-                            )
+                            TextButton(
+                                onClick = { onDismiss(info.tagName) },
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("update_later_button")
+                            ) {
+                                Text(
+                                    text = strings.laterAction,
+                                    color = TextSecondary,
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Button(
+                                onClick = { onUpdateNow(info) },
+                                shape = RoundedCornerShape(50),
+                                colors = ButtonDefaults.buttonColors(containerColor = ForestGreen),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("update_now_button")
+                            ) {
+                                Text(
+                                    text = strings.updateNowAction,
+                                    color = PureWhite,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                 }
@@ -204,7 +250,7 @@ fun PharmacyBottomBar(
         contentAlignment = Alignment.BottomCenter
     ) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(28.dp),
             color = PureWhite,
             shadowElevation = 8.dp,
             border = BorderStroke(1.dp, BorderSubtle),
@@ -250,7 +296,7 @@ fun PharmacyBottomBar(
         ) {
             Surface(
                 onClick = onOpenCart,
-                shape = RoundedCornerShape(18.dp),
+                shape = CircleShape,
                 color = ForestGreen,
                 shadowElevation = 8.dp,
                 modifier = Modifier

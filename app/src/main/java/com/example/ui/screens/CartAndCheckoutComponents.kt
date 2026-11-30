@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.catalog.PharmacyCatalog
 import com.example.data.model.CartItem
+import com.example.data.model.ResolvedProductOffer
 import com.example.ui.components.ProductPackageArt
 import com.example.ui.theme.BorderSubtle
 import com.example.ui.theme.ForestGreen
@@ -64,7 +65,8 @@ import com.example.ui.theme.WarmGold
 internal fun CartItemRow(
     item: CartItem,
     onUpdateQty: (String, Int) -> Unit,
-    onRemoveItem: (String) -> Unit
+    onRemoveItem: (String) -> Unit,
+    resolvedOffer: ResolvedProductOffer? = null
 ) {
     val strings = LocalAppStrings.current
     val catalogProd = remember(item.productId) {
@@ -73,6 +75,13 @@ internal fun CartItemRow(
     val displayProd = catalogProd ?: PharmacyCatalog.products.first()
     val displayName = catalogProd?.localizedName(strings.isEnglish) ?: item.productName
     val docId = item.id.ifBlank { item.productId }
+    val unitPrice = resolvedOffer?.effectivePriceMad ?: item.priceUsd
+    val oldUnit = resolvedOffer?.effectiveOriginalPriceMad ?: displayProd.originalPriceUsd
+    val hasDiscount = (resolvedOffer?.effectiveDiscountPercent ?: displayProd.discountPercent) > 0 &&
+        (oldUnit ?: 0.0) > unitPrice
+    val packSize = resolvedOffer?.localizedPackSize(strings.isEnglish)
+        ?.ifBlank { displayProd.localizedPackSize(strings.isEnglish) }
+        ?: displayProd.localizedPackSize(strings.isEnglish)
 
     Surface(
         shape = RoundedCornerShape(20.dp),
@@ -125,7 +134,7 @@ internal fun CartItemRow(
                             )
                         }
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(50),
                             color = if (displayProd.requiresPrescription) StatusClosedBg else MintSoft
                         ) {
                             Text(
@@ -133,7 +142,16 @@ internal fun CartItemRow(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (displayProd.requiresPrescription) StatusClosedRed else ForestGreen,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                        if (packSize.isNotBlank()) {
+                            Text(
+                                text = packSize,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -143,13 +161,12 @@ internal fun CartItemRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = strings.formatPrice(item.priceUsd * item.quantity),
+                            text = strings.formatPrice(unitPrice * item.quantity),
                             style = MaterialTheme.typography.titleMedium,
-                            color = if (displayProd.hasDiscount) ForestGreen else TextPrimary,
+                            color = if (hasDiscount) ForestGreen else TextPrimary,
                             fontWeight = FontWeight.Bold
                         )
-                        val oldUnit = displayProd.originalPriceUsd
-                        if (displayProd.hasDiscount && oldUnit != null) {
+                        if (hasDiscount && oldUnit != null) {
                             Text(
                                 text = strings.formatPrice(oldUnit * item.quantity),
                                 style = MaterialTheme.typography.labelSmall.copy(
@@ -309,14 +326,17 @@ internal fun PaymentMethodOption(
     badgeText: String,
     badgeColor: Color,
     selected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    testTag: String = ""
 ) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
         color = if (selected) MintSoft.copy(alpha = 0.55f) else NeutralBackground,
         border = BorderStroke(1.dp, if (selected) ForestGreen else BorderSubtle),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .let { if (testTag.isNotEmpty()) it.testTag(testTag) else it }
     ) {
         Row(
             modifier = Modifier
@@ -362,7 +382,7 @@ internal fun CheckoutSuccessDialog(
 ) {
     val strings = LocalAppStrings.current
     AlertDialog(
-        onDismissRequest = onDone,
+        onDismissRequest = {},
         containerColor = PureWhite,
         icon = {
             Icon(
@@ -391,6 +411,7 @@ internal fun CheckoutSuccessDialog(
         confirmButton = {
             Button(
                 onClick = onTrackOrder,
+                shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(containerColor = ForestGreen),
                 modifier = Modifier.testTag("checkout_track_order_btn")
             ) {
@@ -400,6 +421,7 @@ internal fun CheckoutSuccessDialog(
         dismissButton = {
             OutlinedButton(
                 onClick = onDone,
+                shape = RoundedCornerShape(50),
                 border = BorderStroke(1.dp, BorderSubtle)
             ) {
                 Text(strings.backToHome, color = TextPrimary)
@@ -407,3 +429,81 @@ internal fun CheckoutSuccessDialog(
         }
     )
 }
+
+@Composable
+internal fun CheckoutOrderSummaryCard(
+    cartItems: List<CartItem>,
+    total: Double,
+    resolvedOffersByProduct: Map<String, ResolvedProductOffer> = emptyMap()
+) {
+    val strings = LocalAppStrings.current
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = NeutralBackground,
+        border = BorderStroke(1.dp, BorderSubtle),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = strings.orderSummaryTitle,
+                style = MaterialTheme.typography.titleSmall,
+                color = TextPrimary,
+                fontWeight = FontWeight.Bold
+            )
+            cartItems.forEach { item ->
+                val prod = PharmacyCatalog.products.firstOrNull { it.id == item.productId }
+                val name = prod?.localizedName(strings.isEnglish) ?: item.productName
+                val unitPrice = resolvedOffersByProduct[item.productId]?.effectivePriceMad ?: item.priceUsd
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${item.quantity}× $name",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = strings.formatPrice(unitPrice * item.quantity),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(BorderSubtle)
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = strings.totalLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = strings.formatPrice(total),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = ForestGreen,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+

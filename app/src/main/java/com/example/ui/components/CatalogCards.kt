@@ -50,6 +50,7 @@ import com.example.data.model.PackagingStyle
 import com.example.data.model.Pharmacy
 import com.example.data.model.PharmacyStockStatus
 import com.example.data.model.Product
+import com.example.data.model.ResolvedProductOffer
 import com.example.ui.theme.BorderSubtle
 import com.example.ui.theme.ForestGreen
 import com.example.ui.theme.LocalAppStrings
@@ -83,14 +84,15 @@ fun ProductPackageArt(
         PackagingStyle.LEVOTHYROX_ROSE -> R.drawable.img_med_levothyrox_1795642712902
         PackagingStyle.LOSEC_INDIGO -> R.drawable.img_med_omeprazole_1795642713391
         PackagingStyle.AUREOMYCINE_EMERALD -> R.drawable.img_med_aureomycine_1795642713154
+        PackagingStyle.MAGNEB6_BLUE -> R.drawable.img_med_magneb6_1796012657060
     }
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(PureWhite)
-            .border(1.dp, BorderSubtle.copy(alpha = 0.75f), RoundedCornerShape(14.dp))
-            .padding(4.dp),
+            .border(1.dp, BorderSubtle.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
+            .padding(6.dp),
         contentAlignment = Alignment.Center
     ) {
         Image(
@@ -110,22 +112,33 @@ fun ProductCard(
     onAddClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     modifier: Modifier = Modifier,
-    stockStatus: PharmacyStockStatus? = null
+    stockStatus: PharmacyStockStatus? = null,
+    resolvedOffer: ResolvedProductOffer? = null
 ) {
     val strings = LocalAppStrings.current
+    val effectivePrice = resolvedOffer?.effectivePriceMad ?: product.priceUsd
+    val effectiveOriginalPrice = resolvedOffer?.effectiveOriginalPriceMad ?: product.originalPriceUsd
+    val effectiveDiscount = resolvedOffer?.effectiveDiscountPercent ?: product.discountPercent
+    val hasDiscount = effectiveDiscount > 0 && (effectiveOriginalPrice ?: 0.0) > effectivePrice
+    val effectivePackSize = resolvedOffer?.localizedPackSize(strings.isEnglish)
+        ?.ifBlank { product.localizedPackSize(strings.isEnglish) }
+        ?: product.localizedPackSize(strings.isEnglish)
+    val effectiveStock = stockStatus ?: resolvedOffer?.stockStatus
+    val isRestocking = effectiveStock == PharmacyStockStatus.RESTOCKING
+
     Card(
         onClick = onCardClick,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = PureWhite),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        border = BorderStroke(1.dp, BorderSubtle.copy(alpha = 0.7f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+        border = BorderStroke(1.dp, BorderSubtle.copy(alpha = 0.75f)),
         modifier = modifier.testTag("product_card_${product.id}")
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(108.dp)
+                    .height(112.dp)
             ) {
                 ProductPackageArt(
                     product = product,
@@ -140,7 +153,8 @@ fun ProductCard(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = PureWhite.copy(alpha = 0.9f),
+                        color = PureWhite.copy(alpha = 0.94f),
+                        shadowElevation = 1.dp,
                         modifier = Modifier.size(32.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -154,7 +168,7 @@ fun ProductCard(
                     }
                 }
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(50),
                     color = if (product.requiresPrescription) StatusClosedBg else MintSoft,
                     border = BorderStroke(
                         0.8.dp,
@@ -169,48 +183,74 @@ fun ProductCard(
                         style = MaterialTheme.typography.labelSmall,
                         color = if (product.requiresPrescription) StatusClosedRed else ForestGreen,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
-                }
-                if (product.hasDiscount) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = StatusDutyBg,
-                        border = BorderStroke(0.8.dp, StatusDutyAmber.copy(alpha = 0.35f)),
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(6.dp)
-                    ) {
-                        Text(
-                            text = "-${product.discountPercent}%",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = StatusDutyAmber,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
                 }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
 
+            if (effectivePackSize.isNotBlank() || hasDiscount) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (effectivePackSize.isNotBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = NeutralBackground,
+                            border = BorderStroke(0.6.dp, BorderSubtle)
+                        ) {
+                            Text(
+                                text = effectivePackSize,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    if (hasDiscount) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = StatusDutyBg,
+                            border = BorderStroke(0.6.dp, StatusDutyAmber.copy(alpha = 0.35f))
+                        ) {
+                            Text(
+                                text = "-$effectiveDiscount%",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = StatusDutyAmber,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(5.dp))
+            }
+
             Text(
                 text = product.localizedName(strings.isEnglish),
                 style = MaterialTheme.typography.titleSmall,
                 color = TextPrimary,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
 
-            if (stockStatus != null) {
-                Spacer(modifier = Modifier.height(4.dp))
-                val (stockBg, stockFg, stockText) = when (stockStatus) {
+            if (effectiveStock != null) {
+                Spacer(modifier = Modifier.height(5.dp))
+                val (stockBg, stockFg, stockText) = when (effectiveStock) {
                     PharmacyStockStatus.IN_STOCK -> Triple(StatusOpenBg, StatusOpenGreen, strings.inStockLabel)
                     PharmacyStockStatus.LOW_STOCK -> Triple(StatusDutyBg, StatusDutyAmber, strings.lowStockLabel)
-                    PharmacyStockStatus.RESTOCKING -> Triple(NeutralBackground, TextSecondary, strings.restockingLabel)
+                    PharmacyStockStatus.RESTOCKING -> Triple(StatusClosedBg, StatusClosedRed, strings.restockingLabel)
                 }
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(50),
                     color = stockBg
                 ) {
                     Text(
@@ -220,12 +260,12 @@ fun ProductCard(
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -249,28 +289,24 @@ fun ProductCard(
                         )
                     }
                     Spacer(modifier = Modifier.height(2.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
+                    Text(
+                        text = strings.formatPrice(effectivePrice),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (hasDiscount) ForestGreen else TextPrimary,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (hasDiscount && effectiveOriginalPrice != null) {
                         Text(
-                            text = strings.formatPrice(product.priceUsd),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (product.hasDiscount) ForestGreen else TextPrimary,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
+                            text = strings.formatPrice(effectiveOriginalPrice),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                textDecoration = TextDecoration.LineThrough
+                            ),
+                            color = TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        val oldPrice = product.originalPriceUsd
-                        if (product.hasDiscount && oldPrice != null) {
-                            Text(
-                                text = strings.formatPrice(oldPrice),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    textDecoration = TextDecoration.LineThrough
-                                ),
-                                color = TextSecondary,
-                                maxLines = 1
-                            )
-                        }
                     }
                 }
 
@@ -280,8 +316,10 @@ fun ProductCard(
                 ) {
                     Surface(
                         onClick = onAddClick,
-                        shape = RoundedCornerShape(10.dp),
-                        color = ForestGreen,
+                        shape = CircleShape,
+                        color = if (isRestocking) NeutralBackground else ForestGreen,
+                        border = if (isRestocking) BorderStroke(1.dp, BorderSubtle) else null,
+                        shadowElevation = if (isRestocking) 0.dp else 2.dp,
                         modifier = Modifier
                             .size(38.dp)
                             .testTag("add_cart_${product.id}")
@@ -290,7 +328,7 @@ fun ProductCard(
                             Icon(
                                 imageVector = Icons.Filled.Add,
                                 contentDescription = strings.addToCartShort,
-                                tint = PureWhite,
+                                tint = if (isRestocking) TextSecondary else PureWhite,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -329,15 +367,16 @@ fun PharmacyAvatarBadge(
 fun PharmacyListCard(
     pharmacy: Pharmacy,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    userCoordinates: Pair<Double, Double>? = null
 ) {
     val strings = LocalAppStrings.current
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = PureWhite),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        border = BorderStroke(1.dp, BorderSubtle.copy(alpha = 0.7f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+        border = BorderStroke(1.dp, BorderSubtle.copy(alpha = 0.75f)),
         modifier = modifier
             .fillMaxWidth()
             .testTag("pharmacy_card_${pharmacy.id}")
@@ -345,7 +384,7 @@ fun PharmacyListCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 14.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -360,6 +399,7 @@ fun PharmacyListCard(
                         text = pharmacy.localizedName(strings.isEnglish),
                         style = MaterialTheme.typography.titleMedium,
                         color = TextPrimary,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -368,12 +408,12 @@ fun PharmacyListCard(
                         Icon(
                             imageVector = Icons.Filled.LocationOn,
                             contentDescription = null,
-                            tint = TextSecondary,
+                            tint = ForestGreen,
                             modifier = Modifier.size(14.dp)
                         )
-                        Spacer(modifier = Modifier.width(2.dp))
+                        Spacer(modifier = Modifier.width(3.dp))
                         Text(
-                            text = pharmacy.localizedArea(strings.isEnglish),
+                            text = "${pharmacy.localizedArea(strings.isEnglish)} • ${pharmacy.formattedDistance(userCoordinates, strings.isEnglish)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary,
                             maxLines = 1,
@@ -409,7 +449,7 @@ fun PharmacyListCard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(50),
                             color = badgeBg
                         ) {
                             Text(
@@ -442,13 +482,14 @@ fun PharmacyListCard(
             Spacer(modifier = Modifier.width(8.dp))
 
             Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = NeutralBackground
+                shape = RoundedCornerShape(50),
+                color = MintSoft
             ) {
                 Text(
                     text = pharmacy.localizedDeliveryTime(strings.isEnglish),
                     style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondary,
+                    color = ForestGreen,
+                    fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                 )

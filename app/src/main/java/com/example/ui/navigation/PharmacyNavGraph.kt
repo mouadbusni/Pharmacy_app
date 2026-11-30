@@ -19,9 +19,13 @@ import com.example.data.catalog.PharmacyCatalog
 import com.example.data.model.AppNotification
 import com.example.data.model.CartItem
 import com.example.data.model.FavoriteItem
+import com.example.data.model.LiveAppConfig
+import com.example.data.model.LiveCatalogProductOverride
+import com.example.data.model.Pharmacy
 import com.example.data.model.PharmacyOrder
 import com.example.data.model.PharmacyScheduleFilter
 import com.example.data.model.RecentSearch
+import com.example.data.model.ResolvedProductOffer
 import com.example.data.model.UserProfile
 import com.example.data.update.AppUpdateInfo
 import com.example.data.update.AppUpdateState
@@ -31,6 +35,7 @@ import com.example.ui.screens.CheckoutScreen
 import com.example.ui.screens.FavoritesScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LiveChatScreen
+import com.example.ui.screens.NearbyPharmaciesMapScreen
 import com.example.ui.screens.NotificationsScreen
 import com.example.ui.screens.OrdersScreen
 import com.example.ui.screens.PharmaciesListScreen
@@ -48,6 +53,7 @@ object PharmacyRoutes {
     const val PROFILE = "profile"
     const val SEARCH_PRODUCTS = "search_products"
     const val PHARMACIES_LIST = "pharmacies_list"
+    const val PHARMACIES_MAP = "pharmacies_map"
     const val PRODUCT_DETAIL = "product_detail"
     const val PHARMACY_PROFILE = "pharmacy_profile"
     const val CHATS = "chats"
@@ -80,6 +86,13 @@ internal fun PharmacyNavGraph(
     notifications: List<AppNotification>,
     unreadNotificationsCount: Int,
     selectedHomeCategory: String,
+    selectedPharmacy: Pharmacy,
+    userCoordinates: Pair<Double, Double>?,
+    resolvedOffersByProduct: Map<String, ResolvedProductOffer>,
+    liveCatalogOverrides: Map<String, LiveCatalogProductOverride>,
+    liveAppConfig: LiveAppConfig?,
+    isSyncingCatalog: Boolean,
+    lastSyncTimestampMillis: Long?,
     isSubmittingOrder: Boolean,
     isAdminMode: Boolean,
     authDisplayName: String?,
@@ -167,6 +180,9 @@ internal fun PharmacyNavGraph(
                 onOpenPharmaciesList = {
                     navController.navigate(PharmacyRoutes.pharmaciesRoute())
                 },
+                onOpenPharmaciesMap = {
+                    navController.navigate(PharmacyRoutes.PHARMACIES_MAP)
+                },
                 onOpen24hPharmacies = {
                     navController.navigate(
                         PharmacyRoutes.pharmaciesRoute(PharmacyScheduleFilter.ALWAYS_24H)
@@ -178,7 +194,14 @@ internal fun PharmacyNavGraph(
                 onUpdateNow = onLaunchUpdateDownload,
                 onDismissUpdate = viewModel::dismissUpdateBanner,
                 unreadNotificationsCount = unreadNotificationsCount,
-                listState = homeListState
+                listState = homeListState,
+                activePharmacy = selectedPharmacy,
+                userCoordinates = userCoordinates,
+                onSelectActivePharmacy = viewModel::selectActivePharmacy,
+                resolvedOffersByProduct = resolvedOffersByProduct,
+                liveAppConfig = liveAppConfig,
+                onOpenInstallSettings = viewModel::openInstallPermissionSettings,
+                onRetryInstall = viewModel::retryPendingInstall
             )
         }
 
@@ -214,6 +237,7 @@ internal fun PharmacyNavGraph(
                 onAddToCart = { prod -> viewModel.addToCart(prod, 1) },
                 onToggleFavorite = viewModel::toggleFavorite,
                 onRetry = viewModel::retryAll,
+                resolvedOffersByProduct = resolvedOffersByProduct,
                 listState = favoritesListState
             )
         }
@@ -237,6 +261,12 @@ internal fun PharmacyNavGraph(
                 onSaveRepoAndCheck = viewModel::saveRepoAndCheckUpdates,
                 onCheckUpdates = { viewModel.checkForUpdates(manual = true) },
                 onDownloadUpdate = onLaunchUpdateDownload,
+                liveAppConfig = liveAppConfig,
+                isSyncingCatalog = isSyncingCatalog,
+                lastSyncTimestampMillis = lastSyncTimestampMillis,
+                onSyncLiveCatalog = viewModel::syncLiveCatalogNow,
+                onOpenInstallSettings = viewModel::openInstallPermissionSettings,
+                onRetryInstall = viewModel::retryPendingInstall,
                 scrollState = profileScrollState
             )
         }
@@ -265,7 +295,8 @@ internal fun PharmacyNavGraph(
                 onToggleFavorite = viewModel::toggleFavorite,
                 onSubmitSearch = viewModel::addSearchQuery,
                 onDeleteRecentSearch = viewModel::deleteSearchChip,
-                onRetry = viewModel::retryAll
+                onRetry = viewModel::retryAll,
+                resolvedOffersByProduct = resolvedOffersByProduct
             )
         }
 
@@ -287,11 +318,28 @@ internal fun PharmacyNavGraph(
             PharmaciesListScreen(
                 cartCount = cartCount,
                 initialScheduleFilter = initialSchedule,
+                userCoordinates = userCoordinates,
+                onBack = { navController.popBackStack() },
+                onOpenCart = { navController.navigate(PharmacyRoutes.CART) },
+                onOpenMap = { navController.navigate(PharmacyRoutes.PHARMACIES_MAP) },
+                onOpenPharmacy = { pharmacy ->
+                    navController.navigate("${PharmacyRoutes.PHARMACY_PROFILE}/${pharmacy.id}")
+                }
+            )
+        }
+
+        composable(PharmacyRoutes.PHARMACIES_MAP) {
+            NearbyPharmaciesMapScreen(
+                activePharmacy = selectedPharmacy,
+                userCoordinates = userCoordinates,
+                cartCount = cartCount,
                 onBack = { navController.popBackStack() },
                 onOpenCart = { navController.navigate(PharmacyRoutes.CART) },
                 onOpenPharmacy = { pharmacy ->
                     navController.navigate("${PharmacyRoutes.PHARMACY_PROFILE}/${pharmacy.id}")
-                }
+                },
+                onUpdateUserCoordinates = viewModel::updateUserCoordinates,
+                onSelectPharmacyForFasterDelivery = viewModel::selectActivePharmacy
             )
         }
 
@@ -316,7 +364,11 @@ internal fun PharmacyNavGraph(
                 },
                 onOpenSearch = { catId ->
                     navController.navigate(PharmacyRoutes.searchRoute(catId))
-                }
+                },
+                resolvedOffer = resolvedOffersByProduct[product.id],
+                activePharmacy = selectedPharmacy,
+                resolvedOffersByProduct = resolvedOffersByProduct,
+                onSwitchPharmacy = viewModel::selectActivePharmacy
             )
         }
 
@@ -344,7 +396,10 @@ internal fun PharmacyNavGraph(
                     navController.navigate(PharmacyRoutes.searchRoute(catId))
                 },
                 onAddToCart = { prod -> viewModel.addToCart(prod, 1) },
-                onToggleFavorite = viewModel::toggleFavorite
+                onToggleFavorite = viewModel::toggleFavorite,
+                resolvedOffersByProduct = resolvedOffersByProduct,
+                liveCatalogOverrides = liveCatalogOverrides,
+                onSelectActivePharmacy = viewModel::selectActivePharmacy
             )
         }
 
@@ -393,7 +448,9 @@ internal fun PharmacyNavGraph(
                 onBrowseProducts = {
                     navController.navigate(PharmacyRoutes.searchRoute("all"))
                 },
-                onRetry = viewModel::retryAll
+                onRetry = viewModel::retryAll,
+                resolvedOffersByProduct = resolvedOffersByProduct,
+                activePharmacy = selectedPharmacy
             )
         }
 
@@ -425,7 +482,8 @@ internal fun PharmacyNavGraph(
                     navController.navigate(PharmacyRoutes.HOME) {
                         popUpTo(PharmacyRoutes.HOME) { inclusive = true }
                     }
-                }
+                },
+                resolvedOffersByProduct = resolvedOffersByProduct
             )
         }
 

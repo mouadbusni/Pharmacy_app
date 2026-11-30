@@ -1,7 +1,5 @@
 package com.example.ui.navigation
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -36,7 +34,7 @@ import com.example.R
 import com.example.data.notifications.NotificationPreferencesStore
 import com.example.data.repository.LocalAdminPharmacyRepository
 import com.example.data.repository.PharmacyRepository
-import com.example.data.update.AppUpdateInfo
+import com.example.data.update.InAppApkInstaller
 import com.example.data.update.UpdatePreferencesStore
 import com.example.ui.components.BottomTab
 import com.example.ui.components.PharmacyBottomBar
@@ -79,7 +77,8 @@ internal fun AuthenticatedPharmacyApp(
                     repository = repo,
                     currentUserId = currentUserId,
                     updatePreferencesStore = updateStore,
-                    notificationPreferencesStore = notificationStore
+                    notificationPreferencesStore = notificationStore,
+                    apkDownloader = InAppApkInstaller(app.applicationContext)
                 )
             }
         }
@@ -95,17 +94,19 @@ internal fun AuthenticatedPharmacyApp(
     val ordersState by viewModel.ordersState.collectAsStateWithLifecycle()
     val recentSearchesState by viewModel.recentSearchesState.collectAsStateWithLifecycle()
     val selectedHomeCategory by viewModel.selectedHomeCategory.collectAsStateWithLifecycle()
+    val selectedPharmacy by viewModel.selectedPharmacy.collectAsStateWithLifecycle()
+    val userCoordinates by viewModel.userCoordinates.collectAsStateWithLifecycle()
+    val resolvedOffersByProduct by viewModel.resolvedOffersByProduct.collectAsStateWithLifecycle()
+    val liveCatalogOverrides by viewModel.liveCatalogOverrides.collectAsStateWithLifecycle()
+    val liveAppConfig by viewModel.liveAppConfig.collectAsStateWithLifecycle()
+    val isSyncingCatalog by viewModel.isSyncingCatalog.collectAsStateWithLifecycle()
+    val lastSyncTimestampMillis by viewModel.lastSyncTimestampMillis.collectAsStateWithLifecycle()
     val isSubmittingOrder by viewModel.isSubmittingOrder.collectAsStateWithLifecycle()
     val actionMessage by viewModel.actionMessage.collectAsStateWithLifecycle()
     val configuredRepo by viewModel.configuredRepo.collectAsStateWithLifecycle()
     val appUpdateState by viewModel.appUpdateState.collectAsStateWithLifecycle()
     val notifications by viewModel.notificationsState.collectAsStateWithLifecycle()
     val unreadNotificationsCount by viewModel.unreadNotificationsCount.collectAsStateWithLifecycle()
-
-    val onLaunchUpdateDownload: (AppUpdateInfo) -> Unit = { info ->
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(info.apkDownloadUrl))
-        runCatching { context.startActivity(intent) }
-    }
 
     val profile = (profileState as? UiState.Success)?.data
     val cartItems = (cartState as? UiState.Success)?.data ?: emptyList()
@@ -188,6 +189,13 @@ internal fun AuthenticatedPharmacyApp(
                         notifications = notifications,
                         unreadNotificationsCount = unreadNotificationsCount,
                         selectedHomeCategory = selectedHomeCategory,
+                        selectedPharmacy = selectedPharmacy,
+                        userCoordinates = userCoordinates,
+                        resolvedOffersByProduct = resolvedOffersByProduct,
+                        liveCatalogOverrides = liveCatalogOverrides,
+                        liveAppConfig = liveAppConfig,
+                        isSyncingCatalog = isSyncingCatalog,
+                        lastSyncTimestampMillis = lastSyncTimestampMillis,
                         isSubmittingOrder = isSubmittingOrder,
                         isAdminMode = isAdminMode,
                         authDisplayName = currentAuthUser?.displayName,
@@ -195,7 +203,7 @@ internal fun AuthenticatedPharmacyApp(
                         authPhotoUrl = currentAuthUser?.photoUrl?.toString(),
                         configuredRepo = configuredRepo,
                         appUpdateState = appUpdateState,
-                        onLaunchUpdateDownload = onLaunchUpdateDownload,
+                        onLaunchUpdateDownload = viewModel::downloadAndInstallUpdate,
                         onSignedOut = onSignedOut,
                         homeListState = homeListState,
                         notificationsListState = notificationsListState,

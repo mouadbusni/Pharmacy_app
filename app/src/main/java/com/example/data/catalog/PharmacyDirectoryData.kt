@@ -24,7 +24,9 @@ internal val casablancaPharmacies = listOf(
         phoneNumber = "0522905009",
         lastMessagePreview = "صيدلية دو ليس مفتوحة 24/24 — دوليبران والفيتامينات متوفرة الآن",
         lastMessagePreviewEn = "Open 24h/24 — Doliprane and Vita-C 1000 are in stock for express delivery",
-        lastMessageTime = "24h"
+        lastMessageTime = "24h",
+        latitude = 33.5594,
+        longitude = -7.6695
     ),
     Pharmacy(
         id = "pharm_khouloud",
@@ -46,7 +48,9 @@ internal val casablancaPharmacies = listOf(
         phoneNumber = "0522502206",
         lastMessagePreview = "أهلاً بك، يمكنك إرسال الوصفة الطبية هنا على مدار الساعة",
         lastMessagePreviewEn = "Welcome! You can attach your prescription here 24/7",
-        lastMessageTime = "24h"
+        lastMessageTime = "24h",
+        latitude = 33.5492,
+        longitude = -7.6114
     ),
     Pharmacy(
         id = "pharm_al_inaya",
@@ -68,7 +72,9 @@ internal val casablancaPharmacies = listOf(
         phoneNumber = "0522241773",
         lastMessagePreview = "مفتوح 24/24 للاستشارات الدوائية وتوصيل الأدوية المزمنة",
         lastMessagePreviewEn = "Open 24h/24 for medication advice and chronic care refills",
-        lastMessageTime = "24h"
+        lastMessageTime = "24h",
+        latitude = 33.5865,
+        longitude = -7.5542
     ),
     Pharmacy(
         id = "pharm_bayti_oulfa",
@@ -90,7 +96,9 @@ internal val casablancaPharmacies = listOf(
         phoneNumber = "0522931624",
         lastMessagePreview = "التوصيل متاح الآن نحو أنفا والمعاريف والألفة",
         lastMessagePreviewEn = "Courier dispatch ready across Anfa, Maarif, and El Oulfa",
-        lastMessageTime = "24h"
+        lastMessageTime = "24h",
+        latitude = 33.5535,
+        longitude = -7.6780
     ),
     Pharmacy(
         id = "pharm_les_iris",
@@ -112,7 +120,9 @@ internal val casablancaPharmacies = listOf(
         phoneNumber = "0522362479",
         lastMessagePreview = "شارع أنفا — خدمة 24 ساعة متواصلة",
         lastMessagePreviewEn = "Bd d'Anfa — open 24h/24 for urgent and OTC orders",
-        lastMessageTime = "24h"
+        lastMessageTime = "24h",
+        latitude = 33.5882,
+        longitude = -7.6386
     ),
     Pharmacy(
         id = "pharm_clinique_andalouss",
@@ -134,7 +144,9 @@ internal val casablancaPharmacies = listOf(
         phoneNumber = "0522397941",
         lastMessagePreview = "مداومة نهارية (Jour) — يرجى الاتصال قبل التنقل",
         lastMessagePreviewEn = "Day duty (Jour) — please call ahead to confirm afternoon rotation",
-        lastMessageTime = "Jour"
+        lastMessageTime = "Jour",
+        latitude = 33.5844,
+        longitude = -7.6572
     ),
     Pharmacy(
         id = "pharm_al_hikma",
@@ -156,7 +168,9 @@ internal val casablancaPharmacies = listOf(
         phoneNumber = "0522865551",
         lastMessagePreview = "خارج أوقات المداومة حالياً — اترك رسالتك وسيتم الرد عند الفتح",
         lastMessagePreviewEn = "Currently off daytime duty rotation — leave a message for next opening",
-        lastMessageTime = "Jour"
+        lastMessageTime = "Jour",
+        latitude = 33.5819,
+        longitude = -7.6352
     ),
     Pharmacy(
         id = "pharm_chaaoub",
@@ -178,7 +192,9 @@ internal val casablancaPharmacies = listOf(
         phoneNumber = "0522665709",
         lastMessagePreview = "مفتوح 24/24 في منطقة بورغون والقنطور",
         lastMessagePreviewEn = "24h/24 open in Beausite / Bourgogne",
-        lastMessageTime = "24h"
+        lastMessageTime = "24h",
+        latitude = 33.5975,
+        longitude = -7.6468
     ),
     Pharmacy(
         id = "pharm_jamea_aladarissa",
@@ -200,7 +216,9 @@ internal val casablancaPharmacies = listOf(
         phoneNumber = "0522580932",
         lastMessagePreview = "خدمة ليلية ونهارية متواصلة بسيدي معروف",
         lastMessagePreviewEn = "Continuous 24h/24 service in Sidi Maârouf",
-        lastMessageTime = "24h"
+        lastMessageTime = "24h",
+        latitude = 33.5326,
+        longitude = -7.6438
     ),
     Pharmacy(
         id = "pharm_riad_sidi_moumen",
@@ -222,7 +240,9 @@ internal val casablancaPharmacies = listOf(
         phoneNumber = "0522700033",
         lastMessagePreview = "مفتوح 24/24 بسيدي مومن",
         lastMessagePreviewEn = "Open 24h/24 in Sidi Moumen",
-        lastMessageTime = "24h"
+        lastMessageTime = "24h",
+        latitude = 33.5938,
+        longitude = -7.5138
     ),
     Pharmacy(
         id = "pharm_idoudre",
@@ -244,7 +264,9 @@ internal val casablancaPharmacies = listOf(
         phoneNumber = "0808631820",
         lastMessagePreview = "مفتوح 24/24 في عين السبع",
         lastMessagePreviewEn = "24h/24 coverage in Aïn Sebâa",
-        lastMessageTime = "24h"
+        lastMessageTime = "24h",
+        latitude = 33.6062,
+        longitude = -7.5356
     ),
     Pharmacy(
         id = "pharm_jardins_oulfa",
@@ -266,7 +288,9 @@ internal val casablancaPharmacies = listOf(
         phoneNumber = "0522652890",
         lastMessagePreview = "متاحة 24/24 لتوصيل الطلبات نحو ليساسفة والألفة",
         lastMessagePreviewEn = "24h/24 dispatch for Lissasfa & Hay El Oulfa",
-        lastMessageTime = "24h"
+        lastMessageTime = "24h",
+        latitude = 33.5358,
+        longitude = -7.6745
     ),
     Pharmacy(
         id = "pharm_univers_sante",
@@ -288,7 +312,9 @@ internal val casablancaPharmacies = listOf(
         phoneNumber = "0522980906",
         lastMessagePreview = "وسط المدينة — خدمة 24 ساعة",
         lastMessagePreviewEn = "Centre Ville — 24h/24 continuous service",
-        lastMessageTime = "24h"
+        lastMessageTime = "24h",
+        latitude = 33.5898,
+        longitude = -7.6145
     ),
     Pharmacy(
         id = "pharm_tayeb",
@@ -310,7 +336,9 @@ internal val casablancaPharmacies = listOf(
         phoneNumber = "0522388087",
         lastMessagePreview = "مفتوح 24/24",
         lastMessagePreviewEn = "Open 24h/24",
-        lastMessageTime = "24h"
+        lastMessageTime = "24h",
+        latitude = 33.5754,
+        longitude = -7.5832
     ),
     Pharmacy(
         id = "pharm_el_anadel",
@@ -332,6 +360,8 @@ internal val casablancaPharmacies = listOf(
         phoneNumber = "0522365438",
         lastMessagePreview = "المعاريف — مفتوح 24 ساعة",
         lastMessagePreviewEn = "Maarif — open 24h/24",
-        lastMessageTime = "24h"
+        lastMessageTime = "24h",
+        latitude = 33.5868,
+        longitude = -7.6430
     )
 )

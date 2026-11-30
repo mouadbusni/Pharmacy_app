@@ -61,8 +61,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.catalog.PharmacyCatalog
+import com.example.data.model.LiveCatalogProductOverride
 import com.example.data.model.Pharmacy
 import com.example.data.model.Product
+import com.example.data.model.ResolvedProductOffer
 import com.example.ui.components.BackCircleButton
 import com.example.ui.components.CategoryCircleItem
 import com.example.ui.components.HeaderCircleIconButton
@@ -94,6 +96,9 @@ fun PharmacyProfileScreen(
     onOpenSearch: (String) -> Unit,
     onAddToCart: (Product) -> Unit,
     onToggleFavorite: (Product, Boolean) -> Unit,
+    resolvedOffersByProduct: Map<String, ResolvedProductOffer> = emptyMap(),
+    liveCatalogOverrides: Map<String, LiveCatalogProductOverride> = emptyMap(),
+    onSelectActivePharmacy: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -204,7 +209,7 @@ fun PharmacyProfileScreen(
                                     else -> strings.scheduleDayDuty
                                 }
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(50),
                                     color = scheduleBg
                                 ) {
                                     Text(
@@ -367,10 +372,17 @@ fun PharmacyProfileScreen(
                 ) {
                     rowProducts.forEach { prod ->
                         val isFav = favoriteProductIds.contains(prod.id)
+                        val offer = resolvedOffersByProduct[prod.id]?.takeIf { it.pharmacyId == pharmacy.id }
+                            ?: PharmacyCatalog.resolveProductOffer(
+                                product = prod,
+                                pharmacy = pharmacy,
+                                catalogOverride = liveCatalogOverrides[prod.id]
+                            )
                         ProductCard(
                             product = prod,
                             isFavorite = isFav,
-                            stockStatus = PharmacyCatalog.stockStatusFor(pharmacy, prod),
+                            stockStatus = offer.stockStatus,
+                            resolvedOffer = offer,
                             onCardClick = { onOpenProduct(prod) },
                             onAddClick = { onAddToCart(prod) },
                             onToggleFavorite = { onToggleFavorite(prod, isFav) },
@@ -393,8 +405,11 @@ fun PharmacyProfileScreen(
                 .padding(horizontal = 18.dp, vertical = 14.dp)
         ) {
             Button(
-                onClick = onOpenChatsList,
-                shape = RoundedCornerShape(18.dp),
+                onClick = {
+                    onSelectActivePharmacy(pharmacy.id)
+                    onOpenChat(pharmacy)
+                },
+                shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = ForestGreen,
                     contentColor = PureWhite
@@ -411,7 +426,7 @@ fun PharmacyProfileScreen(
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = strings.chatPharmaciesCta,
+                    text = strings.setActiveAndChatLabel,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -429,7 +444,7 @@ private fun PharmacyHeroActionChip(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(50),
         color = PureWhite.copy(alpha = 0.16f),
         border = BorderStroke(1.dp, PureWhite.copy(alpha = 0.2f)),
         modifier = modifier

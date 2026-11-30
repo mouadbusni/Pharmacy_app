@@ -25,10 +25,12 @@ class SaydaliyatiResourcesRobolectricTest {
 
     @Test
     fun localizedStringsFormatCurrencyConsistently() {
-        assertEquals("45 د.م.", ArabicStrings.formatPrice(45.0))
-        assertEquals("45 MAD", EnglishStrings.formatPrice(45.0))
+        assertEquals("45.00 د.م.", ArabicStrings.formatPrice(45.0))
+        assertEquals("45.00 MAD", EnglishStrings.formatPrice(45.0))
         assertTrue(ArabicStrings.promoDiscount.contains("20"))
         assertTrue(EnglishStrings.promoDiscount.contains("20"))
+        assertTrue(ArabicStrings.languageRowLabel.contains("English"))
+        assertTrue(EnglishStrings.languageRowLabel.contains("العربية"))
         assertTrue(ArabicStrings.myOrdersTitle.isNotBlank())
         assertTrue(EnglishStrings.myOrdersTitle.isNotBlank())
         assertTrue(ArabicStrings.markAllRead.isNotBlank())
@@ -36,4 +38,13 @@ class SaydaliyatiResourcesRobolectricTest {
         assertTrue(ArabicStrings.getDirectionsLabel.isNotBlank())
         assertTrue(EnglishStrings.getDirectionsLabel.isNotBlank())
     }
+
+    @Test
+    fun catalogProductsHaveUniquePackagingStylesAndPackSizes() {
+        val products = com.example.data.catalog.PharmacyCatalog.products
+        val packagingStyles = products.map { it.packagingStyle }
+        assertEquals(products.size, packagingStyles.toSet().size)
+        assertTrue(products.all { it.packSizeAr.isNotBlank() && it.packSizeEn.isNotBlank() && it.priceUsd > 0.0 })
+    }
 }
+
