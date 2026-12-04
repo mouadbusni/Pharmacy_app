@@ -26,14 +26,12 @@ class SaydaliyatiCujRobolectricTest {
     fun mainActivityLaunchAndNavigateCoreFlowsWithoutCrash() {
         composeRule.waitForIdle()
 
-        // Splash -> Login -> Admin bypass -> Home (or direct Home when FirebaseApp is uninitialized in Robolectric)
-        val hasSplashStart = composeRule
-            .onAllNodes(androidx.compose.ui.test.hasTestTag("start_now_button"))
+        // Direct Hero Intro -> Admin bypass -> Home (or direct Home when FirebaseApp is uninitialized in Robolectric)
+        val hasDirectIntroSignIn = composeRule
+            .onAllNodes(hasTestTag("google_sign_in_button"))
             .fetchSemanticsNodes()
             .isNotEmpty()
-        if (hasSplashStart) {
-            composeRule.onNodeWithTag("start_now_button").assertIsDisplayed().performClick()
-            composeRule.waitForIdle()
+        if (hasDirectIntroSignIn) {
             composeRule.onNodeWithTag("google_sign_in_button").performScrollTo().assertIsDisplayed()
             composeRule.onNodeWithTag("login_admin_skip_button").performScrollTo().performClick()
             composeRule.waitForIdle()

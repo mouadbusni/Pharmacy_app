@@ -2,7 +2,6 @@ package com.example
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
@@ -17,7 +16,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import com.example.ui.auth.LoginScreen
-import com.example.ui.auth.SplashScreen
 import com.example.ui.navigation.AuthenticatedPharmacyApp
 import com.example.ui.theme.ArabicStrings
 import com.example.ui.theme.LocalAppStrings
@@ -46,7 +44,6 @@ fun AppContent(auth: FirebaseAuth? = null) {
         auth ?: if (FirebaseApp.getApps(context).isNotEmpty()) Firebase.auth else null
     }
     var currentUser by remember { mutableStateOf(firebaseAuth?.currentUser) }
-    var showLoginFromSplash by remember { mutableStateOf(false) }
     var isAdminBypass by remember { mutableStateOf(firebaseAuth == null) }
 
     DisposableEffect(firebaseAuth) {
@@ -67,21 +64,12 @@ fun AppContent(auth: FirebaseAuth? = null) {
             LocalLayoutDirection provides LayoutDirection.Rtl,
             LocalAppStrings provides ArabicStrings
         ) {
-            if (!showLoginFromSplash) {
-                SplashScreen(
-                    onStartClicked = { showLoginFromSplash = true },
-                    onAdminSkipSignIn = { isAdminBypass = true }
-                )
-            } else {
-                BackHandler { showLoginFromSplash = false }
-                LoginScreen(
-                    onBack = { showLoginFromSplash = false },
-                    onAuthSuccess = {
-                        currentUser = firebaseAuth?.currentUser
-                    },
-                    onAdminSkipSignIn = { isAdminBypass = true }
-                )
-            }
+            LoginScreen(
+                onAuthSuccess = {
+                    currentUser = firebaseAuth?.currentUser
+                },
+                onAdminSkipSignIn = { isAdminBypass = true }
+            )
         }
     } else if (user == null && isAdminBypass) {
         key("admin_session") {
@@ -90,7 +78,6 @@ fun AppContent(auth: FirebaseAuth? = null) {
                 isAdminMode = true,
                 onSignedOut = {
                     isAdminBypass = false
-                    showLoginFromSplash = true
                 }
             )
         }
@@ -101,7 +88,6 @@ fun AppContent(auth: FirebaseAuth? = null) {
                 currentUserId = uid,
                 isAdminMode = false,
                 onSignedOut = {
-                    showLoginFromSplash = true
                     currentUser = null
                 }
             )

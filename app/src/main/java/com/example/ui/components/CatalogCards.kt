@@ -74,17 +74,17 @@ fun ProductPackageArt(
 ) {
     val strings = LocalAppStrings.current
     val drawableRes = when (product.packagingStyle) {
-        PackagingStyle.DOLIPRANE_CRIMSON -> R.drawable.img_med_doliprane_1795642686983
-        PackagingStyle.AUGMENTIN_TEAL -> R.drawable.img_med_augmentin_1795642687518
-        PackagingStyle.DOLIGRIPPE_BLUE -> R.drawable.img_med_doligrippe_1795642688470
-        PackagingStyle.GLUCOPHAGE_PURPLE -> R.drawable.img_med_glucophage_1795642711277
-        PackagingStyle.VENTOLINE_SKY -> R.drawable.img_med_ventoline_1795642689541
-        PackagingStyle.VITAC_CITRUS -> R.drawable.img_med_vitac_1795642689580
-        PackagingStyle.VOLTAREN_AMBER -> R.drawable.img_med_voltaren_1795642713306
-        PackagingStyle.LEVOTHYROX_ROSE -> R.drawable.img_med_levothyrox_1795642712902
-        PackagingStyle.LOSEC_INDIGO -> R.drawable.img_med_omeprazole_1795642713391
-        PackagingStyle.AUREOMYCINE_EMERALD -> R.drawable.img_med_aureomycine_1795642713154
-        PackagingStyle.MAGNEB6_BLUE -> R.drawable.img_med_magneb6_1796012657060
+        PackagingStyle.DOLIPRANE_CRIMSON -> R.drawable.img_med_doliprane
+        PackagingStyle.AUGMENTIN_TEAL -> R.drawable.img_med_augmentin
+        PackagingStyle.DOLIGRIPPE_BLUE -> R.drawable.img_med_doligrippe
+        PackagingStyle.GLUCOPHAGE_PURPLE -> R.drawable.img_med_glucophage
+        PackagingStyle.VENTOLINE_SKY -> R.drawable.img_med_ventoline
+        PackagingStyle.VITAC_CITRUS -> R.drawable.img_med_vitac
+        PackagingStyle.VOLTAREN_AMBER -> R.drawable.img_med_voltaren
+        PackagingStyle.LEVOTHYROX_ROSE -> R.drawable.img_med_levothyrox
+        PackagingStyle.LOSEC_INDIGO -> R.drawable.img_med_omeprazole
+        PackagingStyle.AUREOMYCINE_EMERALD -> R.drawable.img_med_aureomycine
+        PackagingStyle.MAGNEB6_BLUE -> R.drawable.img_med_magneb6
     }
 
     Box(

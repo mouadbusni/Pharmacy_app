@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.BorderSubtle
 import com.example.ui.theme.ForestGreen
@@ -34,59 +35,52 @@ import com.example.ui.theme.TextPrimary
 internal fun LoginSecurityHighlightsCard() {
     val strings = LocalAppStrings.current
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         color = NeutralBackground,
-        border = BorderStroke(1.dp, BorderSubtle),
+        border = BorderStroke(1.dp, BorderSubtle.copy(alpha = 0.85f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    shape = CircleShape,
-                    color = MintSoft,
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Filled.VerifiedUser,
-                            contentDescription = null,
-                            tint = ForestGreen,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = strings.syncFeatureTitle,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = TextPrimary
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    shape = CircleShape,
-                    color = MintSoft,
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Filled.Lock,
-                            contentDescription = null,
-                            tint = ForestGreen,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = strings.securityFeatureTitle,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = TextPrimary
+            IntroHighlightRow(
+                icon = Icons.Filled.VerifiedUser,
+                label = strings.syncFeatureTitle
+            )
+            IntroHighlightRow(
+                icon = Icons.Filled.Lock,
+                label = strings.securityFeatureTitle
+            )
+        }
+    }
+}
+
+@Composable
+private fun IntroHighlightRow(
+    icon: ImageVector,
+    label: String
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Surface(
+            shape = CircleShape,
+            color = MintSoft,
+            modifier = Modifier.size(34.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = ForestGreen,
+                    modifier = Modifier.size(17.dp)
                 )
             }
         }
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleSmall,
+            color = TextPrimary
+        )
     }
 }

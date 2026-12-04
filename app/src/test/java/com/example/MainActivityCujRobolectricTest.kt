@@ -25,13 +25,13 @@ class MainActivityCujRobolectricTest {
     fun launchApp_andNavigateAcrossAllScreensWithoutCrash() {
         composeRule.waitForIdle()
 
-        // Splash or auto-admin mode depending on FirebaseApp init in test
-        val hasSplashStart = composeRule
-            .onAllNodes(androidx.compose.ui.test.hasTestTag("start_now_button"))
+        // Direct Hero Intro or auto-admin mode depending on FirebaseApp init in test
+        val hasDirectIntroSignIn = composeRule
+            .onAllNodes(androidx.compose.ui.test.hasTestTag("google_sign_in_button"))
             .fetchSemanticsNodes()
             .isNotEmpty()
-        if (hasSplashStart) {
-            composeRule.onNodeWithTag("splash_admin_skip_button").performClick()
+        if (hasDirectIntroSignIn) {
+            composeRule.onNodeWithTag("login_admin_skip_button").performClick()
             composeRule.waitForIdle()
         }
 
